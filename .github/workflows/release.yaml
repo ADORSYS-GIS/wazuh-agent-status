@@ -451,13 +451,33 @@ jobs:
           cargo update --manifest-path ${{ env.CLIENT_DIR }}/src-tauri/Cargo.toml -p wazuh-agent-status
 
       - name: Commit and push changes
+        if: github.actor != 'dependabot[bot]'
         env:
           TARGET_BRANCH: ${{ github.head_ref || github.ref_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           if [[ -n $(git status --porcelain) ]]; then
+            git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
             git add CHANGELOG.md checksums.sha256 ${{ env.SERVER_DIR }}/Cargo.toml ${{ env.SERVER_DIR }}/Cargo.lock ${{ env.CLIENT_DIR }}/src-tauri/Cargo.toml ${{ env.CLIENT_DIR }}/src-tauri/Cargo.lock ${{ env.CLIENT_DIR }}/package.json ${{ env.CLIENT_DIR }}/src-tauri/tauri.conf.json
             git commit -m "docs: update CHANGELOG.md, checksums, and app version [skip ci]"
-            git push origin "$TARGET_BRANCH"
+            if [[ "$TARGET_BRANCH" == "main" || "$GITHUB_REF" == refs/tags/* ]]; then
+              BRANCH="bot/update-checksums"
+              # Reuse a single bot branch + PR: pushing to protected main fails
+              # (GH006) and a new branch per run leaves stale PRs behind.
+              git branch -f "$BRANCH" HEAD
+              git push --force origin "$BRANCH"
+              PR_NUMBER=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+              if [[ -z "$PR_NUMBER" ]]; then
+                gh pr create --base main --head "$BRANCH" \
+                  --title "docs: update CHANGELOG.md, checksums, and app version [skip ci]" \
+                  --body "Automated changelog, checksum and version update"
+              fi
+            else
+              # Repo rules reject direct pushes to non-main branches (GH013),
+              # so bot updates are delivered via the bot/update-checksums PR.
+              echo "Skipping push to non-main branch: $TARGET_BRANCH"
+            fi
           else
             echo "No changes to commit"
           fi
