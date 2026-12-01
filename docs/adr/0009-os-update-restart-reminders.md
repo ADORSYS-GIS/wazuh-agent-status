@@ -41,7 +41,7 @@ The client surfaces **one aggregated reminder** (card + at most one toast per da
 - **Grace normalisation**: missing/`null`/`NaN`/non-finite `grace_remaining_days` is treated as overdue → a consistent red "non-compliant" state, never `NaN`/`0` counts.
 - **Render state explicit**: `OsReminder.overdue` (boolean) + `data-overdue` on the card; accent is `--error` when overdue else `--warning`.
 - **Dashboard placement + drill-down**: the banner lives on the **Compliance** tab; "How to fix" expands the owning category, applies the `Failed` filter, and smooth-scrolls to it.
-- **Toast click navigation (non-macOS)**: `notify_os_reminder` shows the toast via **`notify-rust`** with a clickable action; on click it focuses the window and emits `os-reminder-focus` (carrying the category), which the frontend listens for to navigate to the Compliance check.
+- **Toast click navigation (Linux)**: `notify_os_reminder` shows the toast via **`notify-rust`** with a clickable action; on click it focuses the window and emits `os-reminder-focus` (carrying the category), which the frontend listens for to navigate to the Compliance check. Windows OS-reminder toasts are out of scope; the in-app banner is the fallback there.
 - **macOS**: `notify_os_reminder` posts via **`osascript`** (`display notification`), mirroring the update scripts, so toasts appear without a signed bundle. Click-to-navigate on macOS is out of scope until the app is signed (#2282).
 - **Dev preview**: a `localStorage["dev_os_reminder"]` switch (`update | restart | both | overdue`) injects a synthetic report in `tauri dev` builds (`import.meta.env.DEV`) so the card/toast states can be previewed without a live gateway.
 
@@ -59,7 +59,7 @@ The countdown arithmetic itself is **not** recomputed in the client; the client 
 
 ## Consequences
 
-**Not part of this decision:** changing how the gateway computes `grace_days`/`grace_remaining_days`, real-time notification delivery, web dashboard equivalents, and macOS toast-click navigation (requires signing, #2282).
+**Not part of this decision:** changing how the gateway computes `grace_days`/`grace_remaining_days`, real-time notification delivery, web dashboard equivalents, Windows OS-reminder toasts (out of scope), and macOS toast-click navigation (requires signing, #2282).
 
 ### Impact
 
@@ -95,7 +95,7 @@ The countdown arithmetic itself is **not** recomputed in the client; the client 
 - [x] Daily quota is claimed only on confirmed toast delivery.
 - [x] Missing/null/`NaN` grace renders overdue consistently (red).
 - [x] Banner renders on the Compliance tab; "How to fix" drills into the category (expand + Failed filter + scroll).
-- [x] Non-macOS toast click focuses the app and navigates to the check.
+- [x] Linux toast click focuses the app and navigates to the check.
 - [x] macOS toast posts via `osascript` (unsigned-friendly).
 - [x] Unit + integration tests cover the pure logic, banner state, and drill-down.
 
@@ -117,7 +117,7 @@ The countdown arithmetic itself is **not** recomputed in the client; the client 
 | Card rendering + `data-overdue`                                            | [OsReminderBanner.tsx](../../wazuh-agent-status-rust-client/src/components/OsReminderBanner.tsx)             |
 | Poll → filter → notify → claim orchestration and `os-reminder-focus` listener | [App.tsx](../../wazuh-agent-status-rust-client/src/App.tsx)                                                |
 | Compliance tab drill-down (expand + filter + scroll)                       | [ComplianceView.tsx](../../wazuh-agent-status-rust-client/src/components/ComplianceView.tsx)                |
-| Desktop toast + click navigation + macOS `osascript` fallback              | [commands/mod.rs](../../wazuh-agent-status-rust-client/src-tauri/src/commands/mod.rs)                       |
+| Desktop toast (Linux `notify-rust`; macOS `osascript`) + Linux click navigation | [commands/mod.rs](../../wazuh-agent-status-rust-client/src-tauri/src/commands/mod.rs) |
 | `notify-rust` dependency                                                   | [Cargo.toml](../../wazuh-agent-status-rust-client/src-tauri/Cargo.toml)                                     |
 | Tests                                                                      | [osReminders.test.ts](../../wazuh-agent-status-rust-client/src/utils/osReminders.test.ts), [ComplianceView.focus.test.tsx](../../wazuh-agent-status-rust-client/src/components/ComplianceView.focus.test.tsx) |
 

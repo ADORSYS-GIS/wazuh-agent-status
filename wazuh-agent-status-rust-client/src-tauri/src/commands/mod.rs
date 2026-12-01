@@ -20,33 +20,8 @@ pub fn get_config(config: State<'_, AppConfig>) -> AppConfig {
     config.inner().clone()
 }
 
-#[cfg(target_os = "windows")]
-#[tauri::command]
-pub fn notify_update_available(
-    app: tauri::AppHandle,
-    current_version: String,
-    latest_version: String,
-) {
-    use tauri::Manager;
-    use tauri_plugin_notification::NotificationExt;
-
-    let _ = app
-        .notification()
-        .builder()
-        .title("Update available")
-        .body(format!(
-            "A newer version is available: v{latest_version} (installed: v{current_version})."
-        ))
-        .show();
-
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
-}
-
-#[cfg(not(target_os = "windows"))]
+// App-update toast was Windows-only; out of scope now that we target macOS and
+// Linux. Kept as a no-op so the frontend can still invoke the command safely.
 #[tauri::command]
 pub fn notify_update_available(
     _app: tauri::AppHandle,
@@ -56,18 +31,14 @@ pub fn notify_update_available(
 }
 
 /// Shows a desktop notification reminding the user to update or restart
-/// (ADR-0003). Returns `true` if the toast was shown.
+/// (ADR-0009). Returns `true` if the toast was shown.
 ///
-/// Clicking the toast raises/focuses the app window and emits an
-/// `os-reminder-focus` event carrying the target category, which the frontend
-/// listens for to navigate to the Compliance view and drill into the check.
-///
-/// macOS only delivers notifications from Developer ID–signed app bundles,
-/// which the client is not yet (ADORSYS-GIS/wazuh#2282). We still attempt the
-/// notification on macOS and report the real result, so signed/dev builds can
-/// post toasts while unsigned builds fall back to the in-app banner (and, via
-/// the client's "claim only on delivered" logic, don't consume the daily quota).
-#[cfg(not(target_os = "macos"))]
+/// On Linux the toast is shown via `notify-rust` with a clickable action;
+/// clicking raises/focuses the window and emits `os-reminder-focus` carrying
+/// the target category so the frontend navigates to the Compliance check.
+/// On macOS the toast is posted via `osascript` (no signed bundle required).
+/// Windows OS-reminder toasts are out of scope; the banner is the fallback.
+#[cfg(target_os = "linux")]
 #[tauri::command]
 pub fn notify_os_reminder(
     app: tauri::AppHandle,
@@ -79,11 +50,6 @@ pub fn notify_os_reminder(
 
     let mut n = notify_rust::Notification::new();
     n.summary(&title).body(&body).auto_icon();
-    // Windows toast display and click routing require an AppUserModelID that is
-    // registered for the app (the bundle identifier the installer registers).
-    // Without it WinRT falls back to PowerShell's AUMID, which is unreliable.
-    #[cfg(windows)]
-    n.app_id("com.adorsys.wazuh.agent.status");
     // Make the toast clickable: the body (and an "Open" action where the
     // platform renders one) navigates to the check on click.
     n.action("default", "Open");
@@ -118,6 +84,18 @@ pub fn notify_os_reminder(
     });
 
     true
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub fn notify_os_reminder(
+    _app: tauri::AppHandle,
+    _title: String,
+    _body: String,
+    _category: Option<String>,
+) -> bool {
+    // Windows OS-reminder toasts are out of scope; fall back to the in-app banner.
+    false
 }
 
 #[cfg(target_os = "macos")]
