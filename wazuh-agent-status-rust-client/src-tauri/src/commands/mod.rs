@@ -56,28 +56,87 @@ pub fn notify_update_available(
 }
 
 /// Shows a desktop notification reminding the user to update or restart
-/// (ADR-0003). Returns `true` if a native notification was sent.
+/// (ADR-0003). Returns `true` if the toast was shown.
+///
+/// Clicking the toast raises/focuses the app window and emits an
+/// `os-reminder-focus` event carrying the target category, which the frontend
+/// listens for to navigate to the Compliance view and drill into the check.
 ///
 /// macOS only delivers notifications from Developer ID–signed app bundles,
-/// which the client is not yet (ADORSYS-GIS/wazuh#2282), so on macOS this
-/// returns `false` and the app shows its in-app banner instead.
+/// which the client is not yet (ADORSYS-GIS/wazuh#2282). We still attempt the
+/// notification on macOS and report the real result, so signed/dev builds can
+/// post toasts while unsigned builds fall back to the in-app banner (and, via
+/// the client's "claim only on delivered" logic, don't consume the daily quota).
 #[cfg(not(target_os = "macos"))]
 #[tauri::command]
-pub fn notify_os_reminder(app: tauri::AppHandle, title: String, body: String) -> bool {
-    use tauri_plugin_notification::NotificationExt;
+pub fn notify_os_reminder(
+    app: tauri::AppHandle,
+    title: String,
+    body: String,
+    category: Option<String>,
+) -> bool {
+    use tauri::{Emitter, Manager};
 
-    app.notification()
-        .builder()
-        .title(title)
-        .body(body)
-        .show()
-        .is_ok()
+    let mut n = notify_rust::Notification::new();
+    n.summary(&title).body(&body).auto_icon();
+    // Make the toast clickable: the body (and an "Open" action where the
+    // platform renders one) navigates to the check on click.
+    n.action("default", "Open");
+
+    let handle = match n.show() {
+        Ok(h) => h,
+        Err(e) => {
+            log::warn!("OS reminder toast could not be shown: {e}");
+            return false;
+        }
+    };
+
+    // wait_for_response blocks until the toast is clicked or closed; run it on
+    // a background task so showing a toast never blocks the command handler.
+    tauri::async_runtime::spawn(async move {
+        let _ = handle.wait_for_response(
+            |resp: &notify_rust::NotificationResponse| {
+                let navigate = resp.is_default_action()
+                    || matches!(resp, notify_rust::NotificationResponse::Action(key) if key == "Open");
+                if !navigate {
+                    return;
+                }
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_decorations(true);
+                    let _ = window.unminimize();
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+                let _ = app.emit("os-reminder-focus", serde_json::json!({ "category": category }));
+            },
+        );
+    });
+
+    true
 }
 
 #[cfg(target_os = "macos")]
 #[tauri::command]
-pub fn notify_os_reminder(_app: tauri::AppHandle, _title: String, _body: String) -> bool {
-    false
+pub fn notify_os_reminder(
+    _app: tauri::AppHandle,
+    title: String,
+    body: String,
+    _category: Option<String>,
+) -> bool {
+    // macOS only delivers notifications from a Developer ID–signed app bundle,
+    // which the client is not yet (ADORSYS-GIS/wazuh#2282). Like the update
+    // scripts, post via `osascript` so the toast still shows in Notification
+    // Center without signing. Caveat: this path can't capture a click, so
+    // toast-click navigation on macOS only becomes possible once the app is
+    // signed; the in-app banner remains the fully interactive fallback.
+    std::process::Command::new("osascript")
+        .arg("-e")
+        .arg(format!(
+            "display notification {body:?} with title {title:?}"
+        ))
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
 }
 
 #[tauri::command]

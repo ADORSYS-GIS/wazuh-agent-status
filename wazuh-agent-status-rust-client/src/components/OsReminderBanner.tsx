@@ -1,9 +1,16 @@
 import { useState } from "react";
-import type { OsReminder } from "../utils/osReminders";
+import type { OsReminder, OsReminderKind } from "../utils/osReminders";
 
 // In-app reminder to update / restart (ADR-0003). Shown on every OS; on macOS
 // it is the only reminder until the client ships as a Developer ID–signed app
 // that can post native notifications.
+
+const ICONS: Record<OsReminderKind, string> = {
+  update: "⬆️",
+  restart: "🔄",
+  both: "🔧",
+};
+
 export function OsReminderBanner({
   reminders,
   onOpenCompliance,
@@ -15,11 +22,11 @@ export function OsReminderBanner({
   return (
     <div role="status" aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: "8px", margin: "12px 20px 0" }}>
       {visible.map((r) => {
-        const overdue = r.graceRemainingDays === undefined;
-        const accent = overdue ? "var(--error)" : "var(--warning)";
+        const accent = r.overdue ? "var(--error)" : "var(--warning)";
         return (
           <div
             key={r.kind}
+            data-overdue={r.overdue}
             style={{
               display: "flex",
               alignItems: "center",
@@ -31,7 +38,7 @@ export function OsReminderBanner({
               fontSize: "0.8rem",
             }}
           >
-            <span aria-hidden="true">{r.kind === "update" ? "⬆️" : "🔄"}</span>
+            <span aria-hidden="true">{ICONS[r.kind]}</span>
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 600, color: accent }}>{r.title}</div>
               <div style={{ color: "var(--text-dim)" }}>{r.body}</div>

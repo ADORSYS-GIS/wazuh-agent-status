@@ -15,7 +15,7 @@ import { SettingsView } from "./components/SettingsView";
 import { ComplianceView } from "./components/ComplianceView";
 import { UpdateAvailableModal } from "./components/UpdateAvailableModal";
 import { OsReminderBanner } from "./components/OsReminderBanner";
-import { getOsReminders, claimDailyReminder, type OsReminder } from "./utils/osReminders";
+import { getOsReminders, claimDailyReminder, isReminderDueToday, isReminderActionable, devReminderPreview, devSyntheticReport, type OsReminder } from "./utils/osReminders";
 
 import { computeBrandCSS, getBrandLogoUrl } from "./brand";
 
@@ -84,6 +84,32 @@ function App() {
   const mainContentRef = useRef<HTMLDivElement>(null);
   const lastNotifiedUpdateVersionRef = useRef<string | null>(null);
   const [osReminders, setOsReminders] = useState<OsReminder[]>([]);
+  // "How to fix" drill-down: target compliance category + a timestamp nonce so
+  // repeated clicks re-trigger even when already on the Compliance tab.
+  const [osReminderFocus, setOsReminderFocus] = useState<{ cat: string; ts: number } | null>(null);
+
+  const openOsReminderFix = useCallback(() => {
+    setActiveView("compliance");
+    const cat = osReminders[0]?.category;
+    if (cat) setOsReminderFocus({ cat, ts: Date.now() });
+  }, [osReminders]);
+
+  // Toast-click navigation: when a system toast is clicked, the native side
+  // emits "os-reminder-focus" with the target category. Jump to Compliance and
+  // drill into the category/check.
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    listen<{ category?: string }>("os-reminder-focus", (event) => {
+      setActiveView("compliance");
+      const cat = event.payload?.category;
+      if (cat) setOsReminderFocus({ cat, ts: Date.now() });
+    }).then((u) => {
+      unlisten = u;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, []);
 
   const startLogStream = useCallback(async () => {
     if (isLogStreaming) return;
@@ -155,27 +181,53 @@ function App() {
   // show the in-app banner and send at most one desktop notification per
   // reminder per day (Windows/Linux; macOS needs a signed app, see #2282).
   const osUpdatesCheck = config?.features.os_updates_check ?? false;
+  // Dev-only preview: set localStorage "dev_os_reminder" to "update" | "restart"
+  // | "both" | "overdue" to render the reminder card without a live gateway or a
+  // connected agent. Only active in `tauri dev` / vite dev builds (`import.meta.env.DEV`).
+  const devPreview =
+    import.meta.env.DEV ? devReminderPreview() : null;
+
   useEffect(() => {
-    if (!osUpdatesCheck || !agentStatus.agent_id || agentStatus.connection !== "Connected") {
+    if (
+      !devPreview &&
+      (!osUpdatesCheck || !agentStatus.agent_id || agentStatus.connection !== "Connected")
+    ) {
       setOsReminders([]);
       return;
     }
     let cancelled = false;
     const check = async () => {
       try {
-        const report = await invoke<ComplianceReport>("fetch_compliance", {
-          agentId: agentStatus.agent_id,
-          statusFilter: null,
-          mandatory: null,
-          category: null,
-        });
+        const report = devPreview
+          ? devSyntheticReport(devPreview)
+          : await invoke<ComplianceReport>("fetch_compliance", {
+              agentId: agentStatus.agent_id,
+              statusFilter: null,
+              mandatory: null,
+              category: null,
+            });
         if (cancelled) return;
         const reminders = getOsReminders(report);
-        setOsReminders(reminders);
+        // Only surface (banner + toast) once within the grace threshold (or overdue)
+        const actionable = reminders.filter(isReminderActionable);
+        setOsReminders(actionable);
         const now = new Date();
-        for (const r of reminders) {
-          if (claimDailyReminder(r.kind, now)) {
-            invoke<boolean>("notify_os_reminder", { title: r.title, body: r.body }).catch(console.error);
+        for (const r of actionable) {
+          // Only claim the daily quota when the desktop notification actually
+          // delivered (returns true). Otherwise a failed toast (e.g. transient
+          // platform error, or macOS where notify_os_reminder always returns
+          // false) would silently consume the once-per-day slot and the user
+          // would miss their reminder for the rest of the day.
+          if (!isReminderDueToday(r.kind, now)) continue;
+          try {
+            const delivered = await invoke<boolean>("notify_os_reminder", {
+              title: r.title,
+              body: r.body,
+              category: r.category,
+            });
+            if (delivered) claimDailyReminder(r.kind, now);
+          } catch (e) {
+            console.error("OS reminder notification failed:", e);
           }
         }
       } catch (e) {
@@ -188,7 +240,7 @@ function App() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [osUpdatesCheck, agentStatus.agent_id, agentStatus.connection]);
+  }, [osUpdatesCheck, devPreview, agentStatus.agent_id, agentStatus.connection]);
 
   const openUpdatesFromPrompt = useCallback(() => {
     setShowUpdatePrompt(false);
@@ -403,7 +455,6 @@ function App() {
       </nav>
 
       <main className="main-content" ref={mainContentRef}>
-        <OsReminderBanner reminders={osReminders} onOpenCompliance={() => setActiveView("compliance")} />
         {activeView === "status" && <StatusView agentStatus={agentStatus} metrics={metrics} config={config} />}
         {activeView === "logs" && (
           <LogsView
@@ -422,7 +473,17 @@ function App() {
             onRefreshUpdates={refreshUpdateInfo} 
           />
         )}
-        {activeView === "compliance" && <ComplianceView agentStatus={agentStatus} />}
+        {activeView === "compliance" && (
+          <>
+            {/* OS update/restart reminders (ADR-0003) live here, on the Compliance tab. */}
+            <OsReminderBanner reminders={osReminders} onOpenCompliance={openOsReminderFix} />
+            <ComplianceView
+              agentStatus={agentStatus}
+              focusCategory={osReminderFocus?.cat}
+              focusNonce={osReminderFocus?.ts}
+            />
+          </>
+        )}
         {activeView === "settings" && <SettingsView config={config} />}
       </main>
     </div>

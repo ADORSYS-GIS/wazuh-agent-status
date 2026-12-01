@@ -82,7 +82,7 @@ function ComplianceCategoryList({
           const passPct = total > 0 ? Math.round(((original?.passed_count ?? 0) / total) * 100) : 0;
 
           return (
-            <div key={cat.name} className={`compliance-category ${isExpanded ? "expanded" : ""}`}>
+            <div key={cat.name} id={`compliance-category-${cat.name}`} className={`compliance-category ${isExpanded ? "expanded" : ""}`}>
               <button type="button" className="compliance-category-trigger" onClick={() =>
                 onToggle(isExpanded ? null : cat.name)
               }>
@@ -238,7 +238,17 @@ function ComplianceSummaryGrid({
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function ComplianceView({ agentStatus }: Readonly<{ agentStatus: AgentStatus }>) {
+export function ComplianceView({
+  agentStatus,
+  focusCategory,
+  focusNonce,
+}: Readonly<{
+  agentStatus: AgentStatus;
+  /** When set, expand + scroll to this category (from an OS reminder "How to fix"). */
+  focusCategory?: string;
+  /** A nonce that changes on each focus request so re-clicks re-trigger. */
+  focusNonce?: number;
+}>) {
   const [report, setReport] = useState<ComplianceReport | null>(null);
   const [agentInfo, setAgentInfo] = useState<{ id: string; name: string } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -364,6 +374,20 @@ export function ComplianceView({ agentStatus }: Readonly<{ agentStatus: AgentSta
       requestAnimationFrame(() => setAnimateScore(true));
     }
   }, [loading, report]);
+
+  // Drill to the OS reminder category: expand it, filter to failed checks so the
+  // offending row is visible, then scroll it into view. Waits for the report.
+  useEffect(() => {
+    if (!focusCategory || focusNonce === undefined || !report) return;
+    setExpandedCategory((prev) => (prev === focusCategory ? prev : focusCategory));
+    setLocalFilter("failed");
+    const timer = setTimeout(() => {
+      document
+        .getElementById(`compliance-category-${focusCategory}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [focusCategory, focusNonce, report]);
 
   // ── Client-side filtering ───────────────────────────────────────────────
 
