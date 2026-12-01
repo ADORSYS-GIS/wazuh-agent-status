@@ -79,6 +79,11 @@ pub fn notify_os_reminder(
 
     let mut n = notify_rust::Notification::new();
     n.summary(&title).body(&body).auto_icon();
+    // Windows toast display and click routing require an AppUserModelID that is
+    // registered for the app (the bundle identifier the installer registers).
+    // Without it WinRT falls back to PowerShell's AUMID, which is unreliable.
+    #[cfg(windows)]
+    n.app_id("com.adorsys.wazuh.agent.status");
     // Make the toast clickable: the body (and an "Open" action where the
     // platform renders one) navigates to the check on click.
     n.action("default", "Open");
