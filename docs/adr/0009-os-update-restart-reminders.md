@@ -7,7 +7,7 @@
 | Field             | Value                                                                                          |
 | :---------------- | :--------------------------------------------------------------------------------------------- |
 | **Document ID**   | ADR-0009                                                                                       |
-| **Status**        | `Accepted`                                                                                     |
+| **Status**        | `Proposed`                                                                                     |
 | **Date**          | 2026-12-01                                                                                     |
 | **Deciders**      | Wazuh maintainers                                                                              |
 | **Governs**       | `wazuh-agent-status-rust-client/src/utils/osReminders.ts`, `.../OsReminderBanner.tsx`, `.../App.tsx`, `.../commands/mod.rs` |
@@ -26,7 +26,7 @@ The feature was reported as unstable (duplicate/missing notifications, and incon
 - **Missing notifications**: the once-per-day quota was consumed (`claimDailyReminder` stamped the day) even when the toast did not actually deliver (transient platform error, or macOS), so a failed toast never retried that day.
 - **Inconsistent rendering**: `graceRemainingDays === undefined` was used to mean "grace expired / non-compliant", but it also occurs when the gateway simply didn't populate the field (fail-open on OpenSearch outage, or not yet scanned). Missing/null/`NaN` values could also produce a bogus "0 days" / "NaN days" count.
 - **Two reminders vs one**: update and restart produced two separate cards/dialogs even though they are the same category and same goal.
-- **macOS**: `notify_os_reminder` was hardcoded to return `false` because app-posted notifications require a Developer ID–signed bundle (unsigned today — `ADORSYS-GIS/wazuh#2282`); update toasts worked only because the *update scripts* post via the system `osascript`, not the app.
+- **macOS**: `notify_os_reminder` was hardcoded to return `false` because app-posted notifications require a Developer ID-signed bundle (unsigned today, `ADORSYS-GIS/wazuh#2282`); update toasts worked only because the *update scripts* post via the system `osascript`, not the app.
 
 The deciding forces: notify reliably without false alarm or nagging, keep one coherent card/toast, avoid consuming the daily slot on undelivered toasts, work on macOS without a signed bundle, and keep the client a thin consumer of gateway-computed grace data.
 
@@ -78,7 +78,7 @@ The countdown arithmetic itself is **not** recomputed in the client; the client 
 
 **Risks**
 
-- If the gateway report is stale (SCA rescans ~ every 12h), the client can still notify for an already-remediated check until the gateway reconciles. This is accepted and deliberately **not** mitigated client-side at this time (a "resolved cooldown" was considered and deferred) — the gateway data freshness is tracked outside this ADR.
+- If the gateway report is stale (SCA rescans ~ every 12h), the client can still notify for an already-remediated check until the gateway reconciles. This is accepted and deliberately **not** mitigated client-side at this time (a "resolved cooldown" was considered and deferred). The gateway data freshness is tracked outside this ADR.
 - `osascript`-posted macOS toasts are **not clickable**; the in-app banner remains the interactive path on macOS until signing.
 - Notifications require a running desktop notification daemon (Linux) / Notification Center (macOS).
 
@@ -101,7 +101,7 @@ The countdown arithmetic itself is **not** recomputed in the client; the client 
 
 ### Revisit when
 
-- The app becomes Developer ID–signed (then enable real macOS toast-click navigation, #2282).
+- The app becomes Developer ID-signed (then enable real macOS toast-click navigation, #2282).
 - Gateway provides a scan-freshness timestamp (then the client can defer notifications until data reflects reality).
 - A "resolved cooldown" to suppress stale post-remediation toasts is desired.
 
@@ -132,7 +132,7 @@ The countdown arithmetic itself is **not** recomputed in the client; the client 
 
 ## Solution implementation
 
-| Kind   | Tracking                                                        | Status | What it covers |
-| :----- | :-------------------------------------------------------------- | :----- | :------------- |
-| Commit | `3c6b50e` (`fix/os-reminder-notification-stability`)            | 2026-12-01 | Implements the feature this ADR documents |
-| Commit | This commit (ADR-0009)                                          | 2026-12-01 | Documents the design decision |
+| Kind   | Tracking                                                                                                                  | Status     | What it covers                                     |
+| :----- | :------------------------------------------------------------------------------------------------------------------------ | :--------- | :------------------------------------------------- |
+| Commit | [3c6b50e](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/3c6b50edb3a47095beaa0c4abb52164377846202)               | 2026-12-01 | Implements the feature this ADR documents          |
+| Commit | [dce16cf](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/dce16cfd85fc4b619d6cbcb388fa22147df6bcfc)               | 2026-12-01 | Adds ADR-0009                                       |
