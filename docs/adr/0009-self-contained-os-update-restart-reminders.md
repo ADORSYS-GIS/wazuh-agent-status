@@ -27,7 +27,6 @@ Deep research of the gateway and the helm SCA policies established two decisive 
 
 The deciding forces: remove the gateway dependency, get a fresh signal on demand, run detection in a privileged layer (the server already runs as root), avoid running slow shell commands inside the tight 5s status poll, remove the countdown/grace UX in favour of a simple weekly reminder, and support macOS and Linux first.
 
-This decision is proposed for team review; feedback and alternative approaches are welcome before implementation begins.
 
 ## Decision
 
@@ -69,11 +68,11 @@ The toast uses the existing per-OS backends: `notify-rust` on Linux and `osascri
 The banner and toast use plain, action-oriented language so the user immediately knows what to do. Proposed wording (kept consistent across the banner and the toast):
 
 | State | Title | Body |
-| :-- | :-- | :-- |
-| Updates only | System updates are available | "Pending security updates are installed. Install them to keep your device secure." |
-| Restart only | Restart your computer | "It has been a while since your last restart. Restart now so important updates take effect." |
-| Both | Updates and restart needed | "Install the pending updates, then restart your computer to keep your device secure." |
-| Seven-day notice | Action overdue | "Updates or a restart are still pending after more than a week. Please address them as soon as possible." |
+|---|---|---|
+| Updates only | OS updates are pending | Your computer has pending operating system updates. Install them to ensure your device has the latest security fixes and improvements. |
+| Restart only | Your computer needs a restart | Your computer has not been restarted recently. Restart it to keep it running properly and ensure any changes take effect. |
+| Both | Updates and restart required | Your computer has pending operating system updates and needs a restart. Install the updates and restart your computer to keep it secure and up to date. |
+| Seven-day notice | Action required: Maintenance overdue | Your computer has had pending updates or has not been restarted for more than 7 days. Please install the updates or restart your computer as soon as possible. |
 
 The copy aims to be short, jargon-free, and actionable. Every banner card shows a "How to fix" button that opens the relevant Compliance category; the toast focuses the app and navigates to the same check when clicked.
 
