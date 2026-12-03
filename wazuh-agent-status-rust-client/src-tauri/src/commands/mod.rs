@@ -64,14 +64,23 @@ pub fn notify_update_available(
 #[cfg(not(target_os = "macos"))]
 #[tauri::command]
 pub fn notify_os_reminder(app: tauri::AppHandle, title: String, body: String) -> bool {
+    use tauri::Manager;
     use tauri_plugin_notification::NotificationExt;
 
-    app.notification()
-        .builder()
-        .title(title)
-        .body(body)
-        .show()
-        .is_ok()
+    let mut builder = app.notification().builder().title(title).body(body);
+
+    // Bundle the adorsys logo as a resource and use it as the notification
+    // icon so toasts show the brand instead of a placeholder.
+    if let Ok(logo_path) = app.path().resolve(
+        "icons/adorsys-logo.png",
+        tauri::path::BaseDirectory::Resource,
+    ) {
+        if logo_path.exists() {
+            builder = builder.icon(logo_path.to_string_lossy().into_owned());
+        }
+    }
+
+    builder.show().is_ok()
 }
 
 #[cfg(target_os = "macos")]

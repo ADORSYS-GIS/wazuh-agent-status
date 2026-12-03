@@ -7,6 +7,7 @@ export interface AgentStatus {
     self_healing_enabled: boolean;
     agent_id: string;
     agent_name: string;
+    os_checks: { updates_outstanding: boolean; restart_outstanding: boolean };
 }
 
 export type UpdateState = "uptodate" | "outdated" | "prereleaseavailable" | "unknown";

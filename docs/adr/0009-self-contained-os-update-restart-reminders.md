@@ -55,11 +55,11 @@ The client does **not** consume the gateway or any countdown. It reads `agentSta
 | Reminder | Schedule |
 | :-- | :-- |
 | **Persistent banner** | **Every day** while either check is outstanding (Compliance tab) |
-| **Weekly toast** | **Every Friday**, repeating weekly while a check is outstanding (once per day on that Friday) |
+| **Weekly toast** | **Every Friday morning (09:00–11:59)**, repeating weekly while a check is outstanding (once per that Friday) |
 | **Seven-day notice** | **Once**, after the issue has been outstanding for **7 days**, as a single escalation |
 | **Grace / countdown** | **Removed**; not implemented |
 
-The restart check is defined so that a machine with uptime of 7 days or more is `restart_outstanding`. That remains true until the machine is actually rebooted (uptime resets). As a result the weekly toast repeats **every Friday** while the machine has not restarted, and the daily banner continues. The once-after-7-days notice is an additional single escalation; it does not stop the recurring Friday toast or the daily banner, and it is distinct from the removed grace/countdown concept.
+The restart check is defined so that a machine with uptime of 7 days or more is `restart_outstanding`. That remains true until the machine is actually rebooted (uptime resets). As a result the weekly toast repeats **every Friday morning (09:00–11:59)** while the machine has not restarted, and the daily banner continues. The once-after-7-days notice is an additional single escalation; it does not stop the recurring Friday toast or the daily banner, and it is distinct from the removed grace/countdown concept.
 
 The toast uses the existing per-OS backends: `notify-rust` on Linux and `osascript` on macOS. The banner "How to fix" drill-down and click-to-navigate behaviour are preserved.
 

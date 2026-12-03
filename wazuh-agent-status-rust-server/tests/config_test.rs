@@ -20,6 +20,11 @@ fn test_default_config() {
         Duration::from_secs(14400),
         "auto-update check interval should default to 4 hours"
     );
+    assert_eq!(
+        cfg.os_check_interval,
+        Duration::from_secs(3600),
+        "os_check interval should default to 1 hour"
+    );
 }
 
 #[test]
@@ -41,6 +46,7 @@ fn test_config_env_behavior() {
             "https://example.com/version.txt",
         );
         std::env::set_var("WAZUH_STATUS_AUTO_UPDATE_CHECK_INTERVAL_SECS", "3600");
+        std::env::set_var("WAZUH_STATUS_OS_CHECK_INTERVAL_SECS", "120");
         std::env::set_var("WAZUH_STATUS_VERSION_CACHE_TTL_SECS", "7200");
         std::env::set_var("WAZUH_STATUS_MAX_CONNECTIONS", "10");
         std::env::set_var("WAZUH_STATUS_SELF_HEALING", "false");
@@ -55,6 +61,11 @@ fn test_config_env_behavior() {
         cfg.auto_update_check_interval,
         Duration::from_secs(3600),
         "auto-update interval should be overridable via env var"
+    );
+    assert_eq!(
+        cfg.os_check_interval,
+        Duration::from_secs(120),
+        "os_check interval should be overridable via env var"
     );
     assert_eq!(cfg.version_cache_ttl, Duration::from_secs(7200));
     assert_eq!(cfg.max_connections, 10);

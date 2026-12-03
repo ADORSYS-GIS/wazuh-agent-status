@@ -20,6 +20,8 @@ const DEFAULT_LISTEN_ADDR: &str = "127.0.0.1:50505";
 const DEFAULT_VERSION_CACHE_TTL_SECS: u64 = 1_800;
 /// Check for updates every 4 hours in the background.
 const DEFAULT_AUTO_UPDATE_CHECK_INTERVAL_SECS: u64 = 14_400;
+/// How often to run local OS update/restart detection (hourly default).
+const DEFAULT_OS_CHECK_INTERVAL_SECS: u64 = 3_600;
 
 // ── Config ───────────────────────────────────────────────────────────────────
 
@@ -34,6 +36,7 @@ const DEFAULT_AUTO_UPDATE_CHECK_INTERVAL_SECS: u64 = 14_400;
 /// | `poll_interval`     | `WAZUH_STATUS_POLL_INTERVAL_SECS`        | `5`                |
 /// | `version_url`       | `WAZUH_STATUS_VERSION_URL`               | GitHub manifest    |
 /// | `version_cache_ttl` | `WAZUH_STATUS_VERSION_CACHE_TTL_SECS`    | `1800`             |
+/// | `os_check_interval` | `WAZUH_STATUS_OS_CHECK_INTERVAL_SECS`    | `3600`             |
 #[derive(Debug, Clone)]
 pub struct Config {
     /// TCP socket address the server will listen on.
@@ -48,6 +51,8 @@ pub struct Config {
     pub version_cache_ttl: Duration,
     /// How often the background loop checks for updates and auto-updates if needed.
     pub auto_update_check_interval: Duration,
+    /// How often the background loop checks local OS updates / restarts (ADR-0009).
+    pub os_check_interval: Duration,
     /// Maximum concurrent client connections allowed.
     pub max_connections: usize,
     /// Whether to automatically restart the Wazuh agent if it is inactive.
@@ -65,6 +70,7 @@ impl Default for Config {
             auto_update_check_interval: Duration::from_secs(
                 DEFAULT_AUTO_UPDATE_CHECK_INTERVAL_SECS,
             ),
+            os_check_interval: Duration::from_secs(DEFAULT_OS_CHECK_INTERVAL_SECS),
             max_connections: 3,
             self_healing: true,
         }
@@ -115,6 +121,17 @@ impl Config {
                 Ok(secs) => cfg.auto_update_check_interval = Duration::from_secs(secs),
                 Err(_) => warn!(
                     env_var = "WAZUH_STATUS_AUTO_UPDATE_CHECK_INTERVAL_SECS",
+                    value = %raw,
+                    "Invalid value; using default"
+                ),
+            }
+        }
+
+        if let Ok(raw) = std::env::var("WAZUH_STATUS_OS_CHECK_INTERVAL_SECS") {
+            match raw.parse::<u64>() {
+                Ok(secs) => cfg.os_check_interval = Duration::from_secs(secs),
+                Err(_) => warn!(
+                    env_var = "WAZUH_STATUS_OS_CHECK_INTERVAL_SECS",
                     value = %raw,
                     "Invalid value; using default"
                 ),

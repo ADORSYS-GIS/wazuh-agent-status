@@ -31,7 +31,8 @@
     "active": true,
     "targets": "all",
     "resources": [
-      "app_config.json"
+      "app_config.json",
+      "icons/adorsys-logo.png"
     ],
     "icon": [
       "icons/32x32.png",

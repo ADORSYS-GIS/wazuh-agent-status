@@ -6,6 +6,7 @@ pub mod group_extractor;
 pub mod http;
 pub mod manager;
 pub mod models;
+pub mod os_check;
 pub mod server;
 pub mod status_provider;
 pub mod version_utils;
