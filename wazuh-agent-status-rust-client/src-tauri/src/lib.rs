@@ -7,7 +7,7 @@ mod tray;
 use agent::AgentManager;
 use anyhow::Context;
 use config::AppConfig;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -51,6 +51,31 @@ pub fn run() {
 
             tray::setup_tray(app.handle())
                 .context("Failed to initialize system tray")?;
+
+            // Clicking a notification toast focuses the app and deep-links to the
+            // Compliance tab targeting the specific OS update/restart check it
+            // was about (ADR-0009). The frontend listens for `compliance-focus`.
+            #[cfg(not(target_os = "macos"))]
+            {
+                use tauri_plugin_notification::NotificationExt;
+
+                let app_handle = app.handle().clone();
+                let click_handle = app_handle.clone();
+                let notification = app_handle.notification();
+                let _ = notification.on_action(move |action| {
+                    if action.action_id() == "tap" {
+                        let app_handle = click_handle.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if let Some(window) = app_handle.get_webview_window("main") {
+                                let _ = window.show();
+                                let _ = window.unminimize();
+                                let _ = window.set_focus();
+                            }
+                            let _ = app_handle.emit("compliance-focus", ());
+                        });
+                    }
+                });
+            }
 
             Ok(())
         })

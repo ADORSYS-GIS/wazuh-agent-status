@@ -238,7 +238,15 @@ function ComplianceSummaryGrid({
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function ComplianceView({ agentStatus }: Readonly<{ agentStatus: AgentStatus }>) {
+export function ComplianceView({
+  agentStatus,
+  focusCheckTitle,
+  onFocusConsumed,
+}: Readonly<{
+  agentStatus: AgentStatus;
+  focusCheckTitle?: string | null;
+  onFocusConsumed?: () => void;
+}>) {
   const [report, setReport] = useState<ComplianceReport | null>(null);
   const [agentInfo, setAgentInfo] = useState<{ id: string; name: string } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -393,6 +401,21 @@ export function ComplianceView({ agentStatus }: Readonly<{ agentStatus: AgentSta
       categories: filteredCategories,
     };
   }, [report, localFilter]);
+
+  // ── Deep-link focus (ADR-0009): when arriving with a focusCheckTitle, expand
+  //    the category that contains the matching check and switch to "failed" so
+  //    the user lands on the specific offending check. //
+  useEffect(() => {
+    if (!report || !focusCheckTitle) return;
+    const match = report.categories.find((cat) =>
+      cat.checks.some((chk) => chk.title === focusCheckTitle),
+    );
+    if (match) {
+      setExpandedCategory(match.name);
+      setLocalFilter("failed");
+    }
+    onFocusConsumed?.();
+  }, [report, focusCheckTitle, onFocusConsumed]);
 
   // ── Derived stats ───────────────────────────────────────────────────────
 

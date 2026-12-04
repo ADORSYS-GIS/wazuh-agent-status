@@ -25,6 +25,13 @@ pub struct SystemMetrics {
     pub used_memory: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(default)]
+pub struct OsChecksState {
+    pub updates_outstanding: bool,
+    pub restart_outstanding: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentState {
     pub status: AgentStatus,
@@ -38,6 +45,9 @@ pub struct AgentState {
     pub agent_name: String,
     #[serde(skip_serializing)]
     pub agent_key: String,
+    /// Local OS update/restart readiness from the privileged server (ADR-0009).
+    #[serde(default)]
+    pub os_checks: OsChecksState,
 }
 
 impl Default for AgentState {
@@ -58,6 +68,7 @@ impl Default for AgentState {
             agent_id: String::new(),
             agent_name: String::new(),
             agent_key: String::new(),
+            os_checks: OsChecksState::default(),
         }
     }
 }
@@ -276,6 +287,8 @@ mod tests {
         assert_eq!(state.tray_version, "Unknown");
         assert!(state.self_healing_enabled);
         assert!(state.groups.is_empty());
+        assert!(!state.os_checks.updates_outstanding);
+        assert!(!state.os_checks.restart_outstanding);
     }
 
     #[tokio::test]
@@ -293,7 +306,7 @@ mod tests {
             let _ = reader.read_line(&mut cmd).await;
             assert_eq!(cmd.trim(), "subscribe-status");
 
-            let json = r#"{"status":"Active","connection":"Connected","version":"4.8.0","tray_version":"1.2.0","groups":[],"metrics":{"cpu_usage":0.0,"memory_usage":0.0,"total_memory":0,"used_memory":0},"self_healing_enabled":true,"agent_id":"001","agent_name":"test","agent_key":"test_key"}"#;
+            let json = r#"{"status":"Active","connection":"Connected","version":"4.8.0","tray_version":"1.2.0","groups":[],"metrics":{"cpu_usage":0.0,"memory_usage":0.0,"total_memory":0,"used_memory":0},"self_healing_enabled":true,"agent_id":"001","agent_name":"test","agent_key":"test_key","os_checks":{"updates_outstanding":true,"restart_outstanding":false}}"#;
             let msg = format!("STATUS_UPDATE: {json}\n");
             let _ = writer.write_all(msg.as_bytes()).await;
             let _ = writer.flush().await;
@@ -305,6 +318,8 @@ mod tests {
         assert!(matches!(current.status, AgentStatus::Active));
         assert!(matches!(current.connection, ConnectionStatus::Connected));
         assert_eq!(current.version, "4.8.0");
+        assert!(current.os_checks.updates_outstanding);
+        assert!(!current.os_checks.restart_outstanding);
     }
 
     #[tokio::test]
