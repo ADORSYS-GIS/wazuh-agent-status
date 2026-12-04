@@ -2,14 +2,45 @@
 
 All notable changes to this project will be documented in this file.
 
-## 0.5.7 - 2026-11-12
+## Unreleased
 
-[08d92e9](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/08d92e9f39b77bd01dfa2d58c2a6e99bee4ea1ae)...[13ea516](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/13ea516490316037be0638fc4b8cb0f59447adf6)
+[08d92e9](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/08d92e9f39b77bd01dfa2d58c2a6e99bee4ea1ae)...[5f0d815](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/5f0d815e7b308610c90fdcdb87da07eb6f08cbe0)
+
+### Bug Fixes
+
+- Put 7-day overdue copy + 'Update now' on the overdue toast ([`29bdb2c`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/29bdb2ceeb921215f0a1def8f0126373e6061cce))
+
+### Documentation
+
+- Add ADR-0009 self-contained OS update & restart reminders ([`2b3384f`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/2b3384fcea2daed7b36690cbb078d09fa53fa364))
+- Refine ADR-0009 reminder copy and remove review prompt ([`3f20fb1`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/3f20fb14d0e5966b3288e4be29a9f00b1d202def))
+- ADR-0009 reminder copy - Adorsys title, no em dashes ([`746e544`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/746e544016e72deeb675288758f77d935a2c5262))
+
+### Features
+
+- ADR-0009 self-contained OS update & restart reminders ([`1b3e5e3`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/1b3e5e335558dd48e26bd7b489f69e750810b908)), Server:new os_check.rs (Linux/macOS, fail-safe), OsChecksState on AgentState
+(defaulted), configurable hourly os_check_interval, detached spawn_blocking
+ticker that never stalls the 5s poll, poll no longer clobbers os_checks., Client:plumb os_checks through the client AgentState/types, rewrite osReminders
+to a persistent one-card-per-day schedule (daily banner on compliance tab,
+Friday 09:00-11:59 toast, one-time 7-day escalation), adorsys toast icon, and
+notification-click deep-link into the Compliance tab.
+- Deliver macOS OS reminders via osascript notification ([`871fc08`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/871fc087849eccf7047e30b9ba5e5ddf515f2e2e))
+- ADR-0009 self-contained OS reminder scheduler & prompt runner ([`90031a2`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/90031a281d0a8d531ac405bfe0307373166d7407))
+- ADR-0009 OS reminder + version update helpers, installers, sudoers; Adorsys logo & copy ([`dd2fd60`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/dd2fd60c7280d6935786a7ddf887d87cc85aab43))
+- Drop duplicate WebView OS reminder toasts (ADR-0009) ([`e7d6ed4`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/e7d6ed4d8170bfa918447cf00fe3d7e214652b84))
+- Refine combined (Both) reminder copy and action ([`466aaad`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/466aaad998c8318f3591c095a00d8c2d96e5513d))
 
 ### Miscellaneous Tasks
 
-- Updated app version ([`e2e2f09`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/e2e2f0921ddca85029a2b3bca454ba7259493852))
-- Chore update checksums ([`13ea516`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/13ea516490316037be0638fc4b8cb0f59447adf6))
+- Use 'restart' wording in update completion popups ([`66c4e6b`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/66c4e6bf7e7a67b209bef02c9cc116babcfe7208))
+
+### Refactor
+
+- Remove adorsys logo from os update/restart toast ([`f0395ae`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/f0395ae841d81412d3c41d32ee24a9b40e258fd3))
+
+### Styling
+
+- Cargo fmt normalize os_check and os_reminder ([`5f0d815`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/5f0d815e7b308610c90fdcdb87da07eb6f08cbe0))
 
 ## 0.5.6-rc.1 - 2026-11-10
 
