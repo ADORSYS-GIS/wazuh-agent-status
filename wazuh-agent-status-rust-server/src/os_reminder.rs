@@ -74,7 +74,7 @@ impl ReminderKind {
                 kind: self,
                 state_arg: "both",
                 title: "Adorsys wazuh security alert",
-                body: "Your computer has pending operating system updates and needs a restart. Install the updates and restart your computer to keep it secure and up to date.",
+                body: "your computer has pending updates and has not been restarted for more than 7days. please install the updates and restart your computer",
                 primary_label: "Update now",
                 secondary_label: "Remind me later",
             },
@@ -515,7 +515,7 @@ mod tests {
         assert_eq!(b.title, BRAND_TITLE);
         assert_eq!(
             b.body,
-            "Your computer has pending operating system updates and needs a restart. Install the updates and restart your computer to keep it secure and up to date."
+            "your computer has pending updates and has not been restarted for more than 7days. please install the updates and restart your computer"
         );
         assert_eq!(b.primary_label, "Update now");
         assert_eq!(b.secondary_label, "Remind me later");

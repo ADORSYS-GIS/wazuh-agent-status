@@ -260,11 +260,9 @@ dispatch_primary() {
             exit 11
             ;;
         both)
+            # The "Update now" button just runs the update; the user restarts
+            # separately after the install completes (see the message copy).
             run_updates || exit 1
-            if confirm_restart; then
-                reboot_system
-                exit 0
-            fi
             exit 0
             ;;
         overdue)
