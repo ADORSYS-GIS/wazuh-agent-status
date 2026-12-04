@@ -207,26 +207,17 @@ dispatch_primary() {
             exit 11
             ;;
         both)
-            # The "Update now" button just runs the update; the user restarts
-            # separately after the install completes (see the message copy).
             run_updates || exit 1
+            if confirm_restart; then
+                reboot_system
+                exit 0
+            fi
             exit 0
             ;;
         overdue)
-            if [[ "$UPDATES" == "true" ]]; then
-                run_updates || exit 1
-                if [[ "$RESTART" == "true" ]] && confirm_restart; then
-                    reboot_system
-                fi
-                exit 0
-            elif [[ "$RESTART" == "true" ]]; then
-                if confirm_restart; then
-                    reboot_system
-                    exit 0
-                fi
-                exit 11
-            fi
-            notify_result "No outstanding OS updates or restarts were found."
+            # The "Update now" button for the overdue notice just runs the
+            # update; the user restarts separately (see the message copy).
+            run_updates || exit 1
             exit 0
             ;;
         *)

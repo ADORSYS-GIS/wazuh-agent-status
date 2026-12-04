@@ -89,8 +89,8 @@ Each notification provides two actions and uses the following copy:
 | :--- | :--- | :--- | :--- | :--- |
 | **Updates only** | Adorsys wazuh security alert | Your computer has pending operating system updates. Install them to ensure your device has the latest security fixes and improvements. | `Update now` | `Remind me later` |
 | **Restart only** | Adorsys wazuh security alert | Your computer has not been restarted recently. Restart it to keep it running properly and ensure any changes take effect. | `Restart now` | `Remind me later` |
-| **Both** | Adorsys wazuh security alert | your computer has pending updates and has not been restarted for more than 7days. please install the updates and restart your computer | `Update now` | `Remind me later` |
-| **Seven-day notice** | Adorsys wazuh security alert | Your computer has had pending updates or has not been restarted for more than 7 days. Please install the updates or restart your computer as soon as possible. | `Take action` | `Remind me later` |
+| **Both** | Adorsys wazuh security alert | Your computer has pending operating system updates and needs a restart. Install the updates and restart your computer to keep it secure and up to date. | `Update now` | `Remind me later` |
+| **Seven-day notice** | Adorsys wazuh security alert | your computer has pending updates and has not been restarted for more than 7days. please install the updates and restart your computer | `Update now` | `Remind me later` |
 
 The OS reminder **title is a single brand constant** (`Adorsys wazuh security alert`); the state is conveyed by the body and the primary action label. The application version-update prompt uses its own title (`Adorsys wazuh setup update`) and message (`new version of adorsys wazuh setup is available. would you like to upgrade?`). Copy uses no em dashes.
 
@@ -101,8 +101,8 @@ No OS modification or reboot happens without explicit user interaction:
 - **`Remind me later` (or dialog closed / timed out)**: Makes no system changes and respects the current Friday / 7-day reminder schedule.
 - **`Update now` (Updates only)**: Confirms and runs the OS update workflow (`softwareupdate -ia` on macOS; `apt-get upgrade` / `dnf upgrade` / `zypper up` on Linux) and notifies the user of completion or failure (plus reboot prompt if the installed updates now require a restart).
 - **`Restart now` (Restart only)**: Prompts for an explicit final restart confirmation ("Save your work: your computer will restart now" / macOS native restart confirmation dialog) before executing the system reboot.
-- **`Update now` (Both)**: Runs the OS update workflow only (the button "just runs the update"); the user restarts the computer separately after the install completes, per the message copy.
-- **`Take action` (Seven-day notice)**: Evaluates the current `os_checks` flags and enters the matching workflow (`Both` -> `Updates only` -> `Restart only`), preserving the same explicit confirmations.
+- **`Update now` (Both)**: Installs OS updates **first**, and **afterwards** explicitly requests a restart (`"Restart now"` / `"Remind me later"`) rather than rebooting automatically.
+- **`Update now` (Seven-day notice)**: Runs the OS update workflow only (the button "just runs the update"); the user restarts the computer separately after the install completes, per the message copy.
 
 ### 6. Client UI banner & deep-link (preserved)
 
