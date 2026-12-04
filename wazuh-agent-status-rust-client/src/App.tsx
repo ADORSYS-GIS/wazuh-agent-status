@@ -17,12 +17,6 @@ import { UpdateAvailableModal } from "./components/UpdateAvailableModal";
 import { OsReminderBanner } from "./components/OsReminderBanner";
 import {
   getOsReminders,
-  recordFirstOutstanding,
-  openNewEpisode,
-  claimFridayReminder,
-  claimSevenDay,
-  isSevenDaysOutstanding,
-  inMorningToastWindow,
 } from "./utils/osReminders";
 
 import { computeBrandCSS, getBrandLogoUrl } from "./brand";
@@ -160,77 +154,17 @@ function App() {
     }).catch(console.error);
   }, [activeView, updateInfo]);
 
-  // OS update / restart reminders (ADR-0009): derive from the LOCAL os_checks
-  // streamed by the privileged server — no gateway, no compliance fetch, no
-  // countdown. Schedule:
-  //   - daily banner, rendered live from agentStatus.os_checks while outstanding
-  //   - Friday toast, once per Friday, while outstanding (repeats weekly)
-  //   - one-time 7-day escalation per outstanding episode (persisted in
-  //     localStorage so it never re-fires across restarts or transient polls)
+  // OS update / restart reminders (ADR-0009): the Compliance banner derives
+  // live from the LOCAL os_checks streamed by the privileged server — no
+  // gateway, no compliance fetch, no countdown. Native Friday / 7-day prompts
+  // are owned and fired by the background server (`os_reminder.rs` +
+  // `adorsys-os-reminder.sh`) so they show even when this window is minimized,
+  // hidden to tray, or closed. The WebView does NOT duplicate those toasts.
   const osUpdatesCheck = config?.features.os_updates_check ?? false;
   const osReminders = useMemo(
     () => (osUpdatesCheck ? getOsReminders(agentStatus.os_checks) : []),
     [osUpdatesCheck, agentStatus.os_checks]
   );
-
-  useEffect(() => {
-    if (!osUpdatesCheck) return;
-
-    const now = new Date();
-    const checks = agentStatus.os_checks;
-
-    // Track first-outstanding per kind; a clean poll opens a new episode so a
-    // later recurrence gets a fresh 7-day timer (and a fresh escalation guard).
-    if (checks.updates_outstanding) {
-      recordFirstOutstanding("update", now);
-    } else {
-      openNewEpisode("update");
-    }
-    if (checks.restart_outstanding) {
-      recordFirstOutstanding("restart", now);
-    } else {
-      openNewEpisode("restart");
-    }
-
-    // Weekly toast: Friday morning (09:00–11:59) while outstanding (once per
-    // Friday). Outside the morning window no toast is sent that Friday.
-    if (now.getDay() === 5 && inMorningToastWindow(now)) {
-      if (checks.updates_outstanding && claimFridayReminder("update", now)) {
-        invoke<boolean>("notify_os_reminder", {
-          title: "OS updates are pending",
-          body: "Install the pending updates to keep your computer secure.",
-        }).catch(console.error);
-      }
-      if (checks.restart_outstanding && claimFridayReminder("restart", now)) {
-        invoke<boolean>("notify_os_reminder", {
-          title: "Your computer needs a restart",
-          body: "Restart your computer so updates take effect.",
-        }).catch(console.error);
-      }
-    }
-
-    // One-time 7-day escalation per episode.
-    if (
-      checks.updates_outstanding &&
-      isSevenDaysOutstanding(now, recordFirstOutstanding("update", now)) &&
-      claimSevenDay("update", now)
-    ) {
-      invoke<boolean>("notify_os_reminder", {
-        title: "Action required: Maintenance overdue",
-        body: "Your computer has had pending updates or has not been restarted for more than 7 days.",
-      }).catch(console.error);
-    }
-    if (
-      checks.restart_outstanding &&
-      isSevenDaysOutstanding(now, recordFirstOutstanding("restart", now)) &&
-      claimSevenDay("restart", now)
-    ) {
-      invoke<boolean>("notify_os_reminder", {
-        title: "Action required: Maintenance overdue",
-        body: "Your computer has had pending updates or has not been restarted for more than 7 days.",
-      }).catch(console.error);
-    }
-  }, [osUpdatesCheck, agentStatus.os_checks]);
 
   const openUpdatesFromPrompt = useCallback(() => {
     setShowUpdatePrompt(false);
