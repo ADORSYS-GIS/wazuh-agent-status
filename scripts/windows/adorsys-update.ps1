@@ -375,8 +375,8 @@ function Run-Update {
     Invoke-DownloadSetupScript -ScriptUrl $resolvedScriptUrl -Destination $setupScriptPath
     Invoke-ExecuteSetupScript -ScriptPath $setupScriptPath
 
-    SuccessMessage "Update completed successfully! Please save your work and reboot to finish the update."
-    Invoke-InteractivePopup -Message "Update completed successfully! Please save your work and reboot to finish the update." -TimeoutSeconds 60 | Out-Null
+    SuccessMessage "Update completed successfully! Please save your work and restart to finish the update."
+    Invoke-InteractivePopup -Message "Update completed successfully! Please save your work and restart to finish the update." -TimeoutSeconds 60 | Out-Null
 }
 
 # ---- Main Execution ----

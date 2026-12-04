@@ -186,7 +186,7 @@ run_upgrade() {
         error_exit "Failed to setup wazuh agent"
     fi
 
-    send_notification "Update completed successfully! Please save your work and reboot your device to complete the update."
+    send_notification "Update completed successfully! Please save your work and restart your device to complete the update."
     return 0
 }
 

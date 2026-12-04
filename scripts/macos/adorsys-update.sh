@@ -181,7 +181,7 @@ run_upgrade() {
 
     # Update successful. No service restart is done here — the new binaries are
     # already in place and take effect on the next reboot.
-    send_notification "Update completed successfully! Please save your work and reboot your device to complete the update."
+    send_notification "Update completed successfully! Please save your work and restart your device to complete the update."
 
     log "INFO" "Wazuh agent update completed successfully."
     return 0
