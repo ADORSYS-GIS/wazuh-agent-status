@@ -112,6 +112,12 @@ CHECKSUM_URL="${BASE_URL}/checksums.sha256"
 ADORSYS_UPDATE_SCRIPT_URL=${ADORSYS_UPDATE_SCRIPT_URL:-"$WAZUH_AGENT_STATUS_REPO_URL/scripts/macos/adorsys-update.sh"}
 UPDATE_SCRIPT_PATH="$WAZUH_ACTIVE_RESPONSE_BIN_DIR/adorsys-update.sh"
 
+ADORSYS_OS_REMINDER_SCRIPT_URL=${ADORSYS_OS_REMINDER_SCRIPT_URL:-"$WAZUH_AGENT_STATUS_REPO_URL/scripts/macos/adorsys-os-reminder.sh"}
+OS_REMINDER_SCRIPT_PATH="$WAZUH_ACTIVE_RESPONSE_BIN_DIR/adorsys-os-reminder.sh"
+
+ADORSYS_LOGO_URL=${ADORSYS_LOGO_URL:-"$WAZUH_AGENT_STATUS_REPO_URL/wazuh-agent-status-rust-client/public/adorsys-logo.png"}
+ADORSYS_LOGO_PATH="/Library/Application Support/Ossec/adorsys-logo.png"
+
 
 
 # Legacy Go Cleanup
@@ -251,6 +257,13 @@ validate_installation() {
         error_exit "adorsys-update.sh script is missing: $UPDATE_SCRIPT_PATH."
     fi
 
+    # Validate adorsys-os-reminder.sh script (ADR-0009)
+    if maybe_sudo [ -f "$OS_REMINDER_SCRIPT_PATH" ]; then
+        success_message "adorsys-os-reminder.sh script exists: $OS_REMINDER_SCRIPT_PATH."
+    else
+        error_exit "adorsys-os-reminder.sh script is missing: $OS_REMINDER_SCRIPT_PATH."
+    fi
+
     success_message "Installation complete!"
     return 0
 }
@@ -295,8 +308,28 @@ if maybe_sudo [ -d "$WAZUH_ACTIVE_RESPONSE_BIN_DIR" ]; then
     else
         warn_message "WAZUH_MANAGER variable not set. Skipping update in adorsys-update.sh."
     fi
+
+    print_step_header 5b "Download and install adorsys-os-reminder.sh"
+    info_message "Downloading adorsys-os-reminder.sh..."
+    if download_and_verify_file "$ADORSYS_OS_REMINDER_SCRIPT_URL" "$OS_REMINDER_SCRIPT_PATH" "scripts/macos/adorsys-os-reminder.sh" "adorsys-os-reminder.sh script" "$WAZUH_AGENT_STATUS_REPO_URL/checksums.sha256"; then
+        maybe_sudo chmod 750 "$OS_REMINDER_SCRIPT_PATH"
+    else
+        warn_message "Failed to download adorsys-os-reminder.sh"
+    fi
+
+    # Ensure the OS reminder state directory exists (ADR-0009 persisted state)
+    maybe_sudo mkdir -p "/Library/Application Support/wazuh-agent-status"
 else
     warn_message "$WAZUH_ACTIVE_RESPONSE_BIN_DIR does not exist, skipping."
+fi
+
+# Install the Adorsys logo used by the native popups (osascript dialog) so the
+# tray and every reminder/update dialog show the same branding (ADR-0009).
+print_step_header 5c "Install Adorsys logo for native popups"
+if download_file "$ADORSYS_LOGO_URL" "$ADORSYS_LOGO_PATH" "adorsys logo"; then
+    maybe_sudo chmod 644 "$ADORSYS_LOGO_PATH"
+else
+    warn_message "Failed to download adorsys logo from $ADORSYS_LOGO_URL"
 fi
 
 # Permissions and Ownership Configuration

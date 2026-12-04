@@ -78,7 +78,7 @@ fi
 readonly WAZUH_AGENT_REPO_URL="https://raw.githubusercontent.com/ADORSYS-GIS/wazuh-agent/$WAZUH_AGENT_REPO_REF"
 
 # Linux-specific constants
-ICON_PATH='/usr/share/pixmaps/wazuh-logo.png'
+ICON_PATH='/usr/share/pixmaps/adorsys-logo.png'
 LOG_FILE='/var/ossec/logs/active-responses.log'
 UPGRADE_SCRIPT_PATH='/var/ossec/active-response/bin/adorsys-update.sh'
 BIN_FOLDER='/usr/bin'
@@ -120,7 +120,7 @@ fi
 
 send_notification() {
     local message="$1"
-    local title="Wazuh Update"
+    local title="Adorsys wazuh setup update"
 
     sudo -u "$USER" DISPLAY=:0 DBUS_SESSION_BUS_ADDRESS="unix:path=$DBUS_PATH" \
             notify-send --app-name=Wazuh -u critical "$title" "$message" $ICON_ARG
@@ -129,7 +129,7 @@ send_notification() {
 }
 
 # === Notify User with Action Dialog ===
-PREPARE_MSG="A new version of Wazuh is available. Would you like to upgrade?"
+PREPARE_MSG="new version of adorsys wazuh setup is available. would you like to upgrade?"
 ACTION=""
 
 if notify-send --help 2>&1 | grep -q -- '--action'; then
@@ -137,14 +137,14 @@ if notify-send --help 2>&1 | grep -q -- '--action'; then
     NOTIFY_COMMAND+=( $ICON_ARG )
 
     NOTIFY_COMMAND+=( -A "Remind Me Later=Remind Me Later" -A "Upgrade Now=Upgrade Now" )
-    NOTIFY_COMMAND+=( "Wazuh Update" "$PREPARE_MSG" )
+    NOTIFY_COMMAND+=( "Adorsys wazuh setup update" "$PREPARE_MSG" )
     # Execute notify-send and capture its output (the action ID)
     ACTION=$("${NOTIFY_COMMAND[@]}" 2>/dev/null)
 else
     # Fallback to notify-send, cannot capture user response
     sudo -u "$USER" DISPLAY=:0 DBUS_SESSION_BUS_ADDRESS="unix:path=$DBUS_PATH" \
         notify-send --app-name=Wazuh -u critical $ICON_ARG \
-        "Wazuh Update" "$PREPARE_MSG"
+        "Adorsys wazuh setup update" "$PREPARE_MSG"
     warn_message "notify-send does not support actions"
     ACTION="Remind Me Later"
 fi

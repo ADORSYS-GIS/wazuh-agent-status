@@ -72,7 +72,7 @@ readonly WAZUH_AGENT_REPO_URL="https://raw.githubusercontent.com/ADORSYS-GIS/waz
 readonly SCRIPT_URL="$WAZUH_AGENT_REPO_URL/scripts/macos/setup-agent.sh"
 
 # macOS-specific constants
-ICON_PATH='/Library/Application Support/Ossec/wazuh-logo.png'
+ICON_PATH='/Library/Application Support/Ossec/adorsys-logo.png'
 LOG_FILE='/Library/Ossec/logs/active-responses.log'
 UPGRADE_SCRIPT_PATH='/Library/Ossec/active-response/bin/adorsys-update.sh'
 
@@ -106,7 +106,7 @@ fi
 
 send_notification() {
     local message="$1"
-    local title="Wazuh Update"
+    local title="Adorsys wazuh setup update"
 
     # The update chain runs as root, so run osascript as the logged-in GUI user
     # for the dialog to actually show on screen (mirrors the Linux notify-send
@@ -127,13 +127,13 @@ send_notification() {
 }
 
 # === Notify User with Action Dialog ===
-PREPARE_MSG="A new version of Wazuh is available. Would you like to upgrade?"
+PREPARE_MSG="new version of adorsys wazuh setup is available. would you like to upgrade?"
 ACTION=""
 
 # Show dialog and capture user action, default to "Remind Me Later" if dismissed
 ACTION=$(osascript <<EOF_OSASCRIPT
     try
-        set userChoice to button returned of (display dialog "$PREPARE_MSG" buttons {"Remind Me Later", "Upgrade Now"} default button "Upgrade Now" with title "Wazuh Update" $ICON_ARG)
+        set userChoice to button returned of (display dialog "$PREPARE_MSG" buttons {"Remind Me Later", "Upgrade Now"} default button "Upgrade Now" with title "Adorsys wazuh setup update" $ICON_ARG)
         return userChoice
     on error
         return "Remind Me Later"

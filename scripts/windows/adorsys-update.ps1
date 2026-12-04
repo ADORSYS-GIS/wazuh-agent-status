@@ -284,7 +284,7 @@ try {
 function Invoke-InteractivePopup {
     param(
         [string]$Message,
-        [string]$Title = "Wazuh Update",
+        [string]$Title = "Adorsys wazuh setup update",
         [int]$TimeoutSeconds = 600
     )
 
