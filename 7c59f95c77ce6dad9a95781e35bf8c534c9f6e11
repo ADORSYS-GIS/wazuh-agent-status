@@ -1,0 +1,14 @@
+{
+  "origin": {
+    "version": 1,
+    "sessionId": "detected-codex-mx940lpm",
+    "model": "codex",
+    "promptCount": 0,
+    "promptSummary": "",
+    "durationMs": 1,
+    "linesAdded": 807,
+    "linesRemoved": 60,
+    "originUrl": "https://getorigin.io/sessions/detected-codex-mx940lpm",
+    "timestamp": "2026-12-04T14:59:29.388Z"
+  }
+}
