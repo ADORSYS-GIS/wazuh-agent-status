@@ -23,6 +23,17 @@ const DEFAULT_AUTO_UPDATE_CHECK_INTERVAL_SECS: u64 = 14_400;
 /// How often to run local OS update/restart detection (hourly default).
 const DEFAULT_OS_CHECK_INTERVAL_SECS: u64 = 3_600;
 
+fn default_os_reminder_state_file() -> PathBuf {
+    #[cfg(target_os = "macos")]
+    return PathBuf::from("/Library/Application Support/wazuh-agent-status/os-reminder-state.json");
+
+    #[cfg(target_os = "windows")]
+    return PathBuf::from(r"C:\ProgramData\wazuh\os-reminder-state.json");
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    PathBuf::from("/var/lib/wazuh-agent-status/os-reminder-state.json")
+}
+
 // ── Config ───────────────────────────────────────────────────────────────────
 
 /// Server runtime configuration.
@@ -37,6 +48,8 @@ const DEFAULT_OS_CHECK_INTERVAL_SECS: u64 = 3_600;
 /// | `version_url`       | `WAZUH_STATUS_VERSION_URL`               | GitHub manifest    |
 /// | `version_cache_ttl` | `WAZUH_STATUS_VERSION_CACHE_TTL_SECS`    | `1800`             |
 /// | `os_check_interval` | `WAZUH_STATUS_OS_CHECK_INTERVAL_SECS`    | `3600`             |
+/// | `os_reminders_enabled` | `WAZUH_STATUS_OS_REMINDERS_ENABLED`   | `true`             |
+/// | `os_reminder_state_file` | `WAZUH_STATUS_OS_REMINDER_STATE_FILE` | OS state path   |
 #[derive(Debug, Clone)]
 pub struct Config {
     /// TCP socket address the server will listen on.
@@ -53,6 +66,10 @@ pub struct Config {
     pub auto_update_check_interval: Duration,
     /// How often the background loop checks local OS updates / restarts (ADR-0009).
     pub os_check_interval: Duration,
+    /// Whether the server triggers native OS update/restart reminder prompts (ADR-0009).
+    pub os_reminders_enabled: bool,
+    /// Path where the server persists OS reminder schedule/episode state (ADR-0009).
+    pub os_reminder_state_file: PathBuf,
     /// Maximum concurrent client connections allowed.
     pub max_connections: usize,
     /// Whether to automatically restart the Wazuh agent if it is inactive.
@@ -71,6 +88,8 @@ impl Default for Config {
                 DEFAULT_AUTO_UPDATE_CHECK_INTERVAL_SECS,
             ),
             os_check_interval: Duration::from_secs(DEFAULT_OS_CHECK_INTERVAL_SECS),
+            os_reminders_enabled: true,
+            os_reminder_state_file: default_os_reminder_state_file(),
             max_connections: 3,
             self_healing: true,
         }
@@ -138,6 +157,24 @@ impl Config {
             }
         }
 
+        if let Ok(raw) = std::env::var("WAZUH_STATUS_OS_REMINDERS_ENABLED") {
+            match raw.to_lowercase().as_str() {
+                "true" | "1" | "yes" => cfg.os_reminders_enabled = true,
+                "false" | "0" | "no" => cfg.os_reminders_enabled = false,
+                _ => warn!(
+                    env_var = "WAZUH_STATUS_OS_REMINDERS_ENABLED",
+                    value = %raw,
+                    "Invalid value; using default"
+                ),
+            }
+        }
+
+        if let Ok(path) = std::env::var("WAZUH_STATUS_OS_REMINDER_STATE_FILE")
+            && !path.trim().is_empty()
+        {
+            cfg.os_reminder_state_file = PathBuf::from(path);
+        }
+
         if let Ok(raw) = std::env::var("WAZUH_STATUS_VERSION_CACHE_TTL_SECS") {
             match raw.parse::<u64>() {
                 Ok(secs) => cfg.version_cache_ttl = Duration::from_secs(secs),
@@ -196,6 +233,8 @@ pub struct AgentPaths {
     pub pid_file: PathBuf,
     /// Path to the update wrapper script.
     pub update_script: PathBuf,
+    /// Path to the OS update/restart reminder helper script (ADR-0009).
+    pub os_reminder_script: PathBuf,
     /// Path to the wazuh-control utility.
     pub wazuh_control: PathBuf,
     /// Path to the Wazuh agent's ossec.log file.
@@ -212,6 +251,10 @@ impl AgentPaths {
         let ossec_log_override = std::env::var("WAZUH_STATUS_OSSEC_LOG")
             .ok()
             .map(PathBuf::from);
+        let os_reminder_script_override = std::env::var("WAZUH_STATUS_OS_REMINDER_SCRIPT")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .map(PathBuf::from);
 
         #[cfg(target_os = "linux")]
         {
@@ -223,6 +266,8 @@ impl AgentPaths {
                 merged_mg: base.join("etc/shared/merged.mg"),
                 pid_file: base.join("var/run/wazuh-agentd.pid"),
                 update_script: base.join("active-response/bin/adorsys-update.sh"),
+                os_reminder_script: os_reminder_script_override
+                    .unwrap_or_else(|| base.join("active-response/bin/adorsys-os-reminder.sh")),
                 wazuh_control: base.join("bin/wazuh-control"),
                 ossec_log: ossec_log_override.unwrap_or_else(|| base.join("logs/ossec.log")),
                 client_keys: base.join("etc/client.keys"),
@@ -240,6 +285,8 @@ impl AgentPaths {
                 merged_mg: base.join("etc/shared/merged.mg"),
                 pid_file: base.join("var/run/wazuh-agentd.pid"),
                 update_script: base.join("active-response/bin/adorsys-update.sh"),
+                os_reminder_script: os_reminder_script_override
+                    .unwrap_or_else(|| base.join("active-response/bin/adorsys-os-reminder.sh")),
                 wazuh_control: base.join("bin/wazuh-control"),
                 ossec_log: ossec_log_override.unwrap_or_else(|| base.join("logs/ossec.log")),
                 client_keys: base.join("etc/client.keys"),
@@ -257,6 +304,7 @@ impl AgentPaths {
                 merged_mg: base.join(r"shared\merged.mg"),
                 pid_file: PathBuf::new(), // not applicable on Windows
                 update_script: base.join(r"active-response\bin\adorsys-update.ps1"),
+                os_reminder_script: os_reminder_script_override.unwrap_or_default(),
                 wazuh_control: base.join("wazuh-control.exe"), // Placeholder for Windows
                 ossec_log: ossec_log_override.unwrap_or_else(|| base.join(r"ossec.log")),
                 client_keys: base.join(r"client.keys"),

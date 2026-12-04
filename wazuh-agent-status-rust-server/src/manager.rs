@@ -316,10 +316,16 @@ impl AgentManager {
     /// field into state, broadcasting if it changed (ADR-0009). Runs in a
     /// detached `spawn_blocking` task with a wall-clock timeout so a slow
     /// package manager never stalls the 5s status poll. Fail-safe: any error
-    /// yields "not outstanding".
+    /// yields "not outstanding". Once the fresh checks are known, the server's
+    /// own OS reminder scheduler (`os_reminder.rs`) evaluates the Friday / 7-day
+    /// schedule and fires a native prompt in the active GUI user's session if
+    /// due — keeping reminders working while the client WebView is minimized or
+    /// closed.
     pub fn run_os_check(&self) {
         let state = Arc::clone(&self.state);
         let notifier = self.notifier.clone();
+        let config = Arc::clone(&self.config);
+        let paths = Arc::clone(&self.paths);
 
         tokio::spawn(async move {
             let result = tokio::time::timeout(
@@ -340,12 +346,28 @@ impl AgentManager {
                 }
             };
 
-            let mut current = state.write().await;
-            if current.os_checks != checks {
-                current.os_checks = checks;
-                let snapshot = current.clone();
-                info!(?checks, "os_check state changed");
-                let _ = notifier.send(snapshot);
+            {
+                let mut current = state.write().await;
+                if current.os_checks != checks {
+                    current.os_checks = checks;
+                    let snapshot = current.clone();
+                    info!(?checks, "os_check state changed");
+                    let _ = notifier.send(snapshot);
+                }
+            }
+
+            // Trigger the server-owned reminder scheduler with the fresh checks.
+            // Detached + async: a slow interactive native prompt never stalls the
+            // status poll loop. Gated by the server feature flag.
+            if config.os_reminders_enabled
+                && let Some(outcome) = crate::os_reminder::process_reminders(
+                    &config.os_reminder_state_file,
+                    &paths.os_reminder_script,
+                    checks,
+                )
+                .await
+            {
+                info!(?outcome, "os_reminder: processing finished");
             }
         });
     }
@@ -1272,6 +1294,7 @@ mod tests {
             version_file: dir.join("version.txt"),
             pid_file: dir.join("wazuh-agentd.pid"),
             update_script: dir.join("update.sh"),
+            os_reminder_script: dir.join("os-reminder.sh"),
             wazuh_control: dir.join("wazuh-control"),
             ossec_log: dir.join("ossec.log"),
             client_keys: dir.join("client.keys"),
