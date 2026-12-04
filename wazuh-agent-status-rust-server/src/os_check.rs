@@ -75,15 +75,15 @@ fn restart_outstanding_linux() -> bool {
         return true;
     }
     if command_exists("needs-restarting")
-            && run_exit("needs-restarting", &["-r"]).is_some_and(|exit| exit != Some(0))
-        {
-            // Exit code != 0 means a restart is required.
-            return true;
-        }
-        if read_uptime_seconds().is_some_and(uptime_over_7d) {
-            return true;
-        }
-        false
+        && run_exit("needs-restarting", &["-r"]).is_some_and(|exit| exit != Some(0))
+    {
+        // Exit code != 0 means a restart is required.
+        return true;
+    }
+    if read_uptime_seconds().is_some_and(uptime_over_7d) {
+        return true;
+    }
+    false
 }
 
 /// Parse `/proc/uptime`: first field is seconds since boot, may be fractional.
@@ -134,7 +134,10 @@ fn command_exists(cmd: &str) -> bool {
 
 #[cfg(target_os = "macos")]
 fn boot_older_than_7d() -> bool {
-    match Command::new("sysctl").args(["-n", "kern.boottime"]).output() {
+    match Command::new("sysctl")
+        .args(["-n", "kern.boottime"])
+        .output()
+    {
         Ok(o) => {
             let raw = String::from_utf8_lossy(&o.stdout);
             parse_kern_boottime(&raw)

@@ -166,13 +166,17 @@ pub fn plan_reminder(
     local_time: LocalTimeParts,
 ) -> Option<DueReminder> {
     if checks.updates_outstanding {
-        state.first_update_outstanding_epoch.get_or_insert(now_epoch);
+        state
+            .first_update_outstanding_epoch
+            .get_or_insert(now_epoch);
     } else {
         state.first_update_outstanding_epoch = None;
     }
 
     if checks.restart_outstanding {
-        state.first_restart_outstanding_epoch.get_or_insert(now_epoch);
+        state
+            .first_restart_outstanding_epoch
+            .get_or_insert(now_epoch);
     } else {
         state.first_restart_outstanding_epoch = None;
     }
@@ -274,8 +278,7 @@ pub fn save_state(path: &Path, state: &OsReminderState) -> std::io::Result<()> {
     {
         std::fs::create_dir_all(parent)?;
     }
-    let json = serde_json::to_string_pretty(state)
-        .map_err(std::io::Error::other)?;
+    let json = serde_json::to_string_pretty(state).map_err(std::io::Error::other)?;
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, json)?;
     std::fs::rename(&tmp, path)?;
@@ -593,12 +596,7 @@ mod tests {
         };
         let t0 = 1_000_000_u64;
         // First-outstanding recorded + 7 days pass -> overdue due.
-        let due = plan_reminder(
-            &mut state,
-            checks,
-            t0,
-            t(2026, 6, 1, 1, 10),
-        );
+        let due = plan_reminder(&mut state, checks, t0, t(2026, 6, 1, 1, 10));
         assert!(due.is_none());
         let overdue = plan_reminder(
             &mut state,
@@ -609,8 +607,16 @@ mod tests {
         .expect("7-day overdue should fire");
 
         // Update failed -> slot stays open.
-        record_delivery(&mut state, overdue, PromptOutcome::Failed, t(2026, 6, 8, 1, 10));
-        assert!(!state.seven_day_notified, "failed action must not claim the slot");
+        record_delivery(
+            &mut state,
+            overdue,
+            PromptOutcome::Failed,
+            t(2026, 6, 8, 1, 10),
+        );
+        assert!(
+            !state.seven_day_notified,
+            "failed action must not claim the slot"
+        );
 
         // A later tick (still same episode, still overdue) can fire again.
         let retry = plan_reminder(
@@ -619,10 +625,18 @@ mod tests {
             t0 + SEVEN_DAYS_SECS + 3600,
             t(2026, 6, 8, 2, 10),
         );
-        assert!(retry.is_some(), "overdue should retry after a failed action");
+        assert!(
+            retry.is_some(),
+            "overdue should retry after a failed action"
+        );
 
         // Whereas a successful completion does claim it.
-        record_delivery(&mut state, retry.unwrap(), PromptOutcome::ActionCompleted, t(2026, 6, 8, 2, 10));
+        record_delivery(
+            &mut state,
+            retry.unwrap(),
+            PromptOutcome::ActionCompleted,
+            t(2026, 6, 8, 2, 10),
+        );
         assert!(state.seven_day_notified);
     }
 
@@ -753,4 +767,3 @@ mod tests {
         }
     }
 }
-
