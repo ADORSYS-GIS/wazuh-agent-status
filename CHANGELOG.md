@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-[08d92e9](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/08d92e9f39b77bd01dfa2d58c2a6e99bee4ea1ae)...[5f0d815](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/5f0d815e7b308610c90fdcdb87da07eb6f08cbe0)
+[08d92e9](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/08d92e9f39b77bd01dfa2d58c2a6e99bee4ea1ae)...[d7b4de8](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/d7b4de88a670595619fd75dad35ee7555189aaf9)
 
 ### Bug Fixes
 
@@ -15,6 +15,8 @@ All notable changes to this project will be documented in this file.
 - Add ADR-0009 self-contained OS update & restart reminders ([`2b3384f`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/2b3384fcea2daed7b36690cbb078d09fa53fa364))
 - Refine ADR-0009 reminder copy and remove review prompt ([`3f20fb1`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/3f20fb14d0e5966b3288e4be29a9f00b1d202def))
 - ADR-0009 reminder copy - Adorsys title, no em dashes ([`746e544`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/746e544016e72deeb675288758f77d935a2c5262))
+- Update CHANGELOG.md and checksums [skip ci] ([`84c7ff6`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/84c7ff6f6873b15c558f93756b4904bb819445d4))
+- Update references and tracking table in ADR-0009 ([`d7b4de8`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/d7b4de88a670595619fd75dad35ee7555189aaf9))
 
 ### Features
 
