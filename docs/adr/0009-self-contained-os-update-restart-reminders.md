@@ -183,6 +183,8 @@ The feature is additive and gated by a feature flag (`config.features.os_updates
 - Helm ADR-0003 "OS update and restart compliance" (`docs/adr/0003-os-update-and-restart-compliance.md`)
 - Existing app version-update interactive prompt implementations: `scripts/macos/adorsys-update.sh`, `scripts/linux/adorsys-update.sh`, `scripts/windows/adorsys-update.ps1`
 - ADR-0006 "Unify SCA Compliance Views"
+- Issue [ADORSYS-GIS/wazuh-agent-status#347](https://github.com/ADORSYS-GIS/wazuh-agent-status/issues/347): Improve System Restart Notifications and Dashboard Integration
+- PR [ADORSYS-GIS/wazuh-agent-status#369](https://github.com/ADORSYS-GIS/wazuh-agent-status/pull/369): feat(reminders): self-contained OS update & restart reminders (ADR-0009, Linux/macOS)
 - [ADR template](https://github.com/ADORSYS-GIS/wazuh/blob/main/docs/adr/template.md)
 - [ADR writing guide](https://github.com/ADORSYS-GIS/wazuh/blob/main/docs/adr/GUIDE.md)
 
@@ -190,6 +192,8 @@ The feature is additive and gated by a feature flag (`config.features.os_updates
 
 | Kind | Tracking | Status | What it covers |
 | :--- | :--- | :--- | :------------- |
+| Issue | [ADORSYS-GIS/wazuh-agent-status#347](https://github.com/ADORSYS-GIS/wazuh-agent-status/issues/347) | In review (open) | Fix unstable restart notifications and dashboard integration |
+| PR | [ADORSYS-GIS/wazuh-agent-status#369](https://github.com/ADORSYS-GIS/wazuh-agent-status/pull/369) | Open (in review) | Server-side OS update/restart detection and native reminders on Linux and macOS (closes #347) |
 | ADR | `2b3384f`, `3f20fb1` | 2026-12-02 | Initial design and reminder copy |
 | Server + Client (Phase 1) | `1b3e5e3` | 2026-12-03 | Local `os_check.rs`, `AgentState.os_checks`, Compliance tab `OsReminderBanner` + deep-link |
 | ADR revision | Working tree | 2026-12-04 | Moves native prompt scheduling & delivery to the background server (Linux & macOS) with interactive dual-button notifications and action workflows |
