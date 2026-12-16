@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-[08d92e9](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/08d92e9f39b77bd01dfa2d58c2a6e99bee4ea1ae)...[d7b4de8](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/d7b4de88a670595619fd75dad35ee7555189aaf9)
+[08d92e9](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/08d92e9f39b77bd01dfa2d58c2a6e99bee4ea1ae)...[c60d178](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/c60d178a7d73060779236e919e24547290ee6fd4)
 
 ### Bug Fixes
 
@@ -17,6 +17,8 @@ All notable changes to this project will be documented in this file.
 - ADR-0009 reminder copy - Adorsys title, no em dashes ([`746e544`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/746e544016e72deeb675288758f77d935a2c5262))
 - Update CHANGELOG.md and checksums [skip ci] ([`84c7ff6`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/84c7ff6f6873b15c558f93756b4904bb819445d4))
 - Update references and tracking table in ADR-0009 ([`d7b4de8`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/d7b4de88a670595619fd75dad35ee7555189aaf9))
+- Update CHANGELOG.md and checksums [skip ci] ([`a0e44a4`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/a0e44a4dd6d86c2c8acf5592faee68958a4866a1))
+- Update implementation status and revision details in ADR 0009 ([`c60d178`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/c60d178a7d73060779236e919e24547290ee6fd4))
 
 ### Features
 
