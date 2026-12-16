@@ -194,6 +194,3 @@ The feature is additive and gated by a feature flag (`config.features.os_updates
 | :--- | :--- | :--- | :------------- |
 | Issue | [ADORSYS-GIS/wazuh-agent-status#347](https://github.com/ADORSYS-GIS/wazuh-agent-status/issues/347) | In review (open) | Fix unstable restart notifications and dashboard integration |
 | PR | [ADORSYS-GIS/wazuh-agent-status#369](https://github.com/ADORSYS-GIS/wazuh-agent-status/pull/369) | Open (in review) | Server-side OS update/restart detection and native reminders on Linux and macOS (closes #347) |
-| ADR | `2b3384f`, `3f20fb1` | 2026-12-02 | Initial design and reminder copy |
-| Server + Client (Phase 1) | `1b3e5e3` | 2026-12-03 | Local `os_check.rs`, `AgentState.os_checks`, Compliance tab `OsReminderBanner` + deep-link |
-| ADR revision | Working tree | 2026-12-04 | Moves native prompt scheduling & delivery to the background server (Linux & macOS) with interactive dual-button notifications and action workflows |
