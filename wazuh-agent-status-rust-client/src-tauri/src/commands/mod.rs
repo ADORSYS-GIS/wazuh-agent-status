@@ -58,9 +58,10 @@ pub fn notify_update_available(
 /// Shows a desktop notification reminding the user to update or restart
 /// (ADR-0003). Returns `true` if a native notification was sent.
 ///
-/// macOS only delivers notifications from Developer ID–signed app bundles,
-/// which the client is not yet (ADORSYS-GIS/wazuh#2282), so on macOS this
-/// returns `false` and the app shows its in-app banner instead.
+/// On macOS, Tauri's notification plugin only delivers from Developer ID–signed
+/// app bundles, which the client is not yet (ADORSYS-GIS/wazuh#2282). So macOS
+/// posts a Notification Center banner via `osascript` instead, which does not
+/// require signing.
 #[cfg(not(target_os = "macos"))]
 #[tauri::command]
 pub fn notify_os_reminder(app: tauri::AppHandle, title: String, body: String) -> bool {
@@ -76,8 +77,17 @@ pub fn notify_os_reminder(app: tauri::AppHandle, title: String, body: String) ->
 
 #[cfg(target_os = "macos")]
 #[tauri::command]
-pub fn notify_os_reminder(_app: tauri::AppHandle, _title: String, _body: String) -> bool {
-    false
+pub fn notify_os_reminder(_app: tauri::AppHandle, title: String, body: String) -> bool {
+    let script = format!(
+        "display notification \"{}\" with title \"{}\"",
+        body.replace('"', "\\\"").replace('\\', "\\\\"),
+        title.replace('"', "\\\"").replace('\\', "\\\\")
+    );
+    std::process::Command::new("osascript")
+        .args(["-e", &script])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
 }
 
 #[tauri::command]

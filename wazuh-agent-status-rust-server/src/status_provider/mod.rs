@@ -85,6 +85,7 @@ pub trait StatusProvider: Send + Sync {
             agent_id: String::new(),
             agent_name: String::new(),
             agent_key: String::new(),
+            os_checks: crate::models::OsChecksState::default(),
         })
     }
 }

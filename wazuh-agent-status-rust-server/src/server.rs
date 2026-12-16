@@ -283,6 +283,7 @@ mod tests {
             version_file: dir.join("version.txt"),
             pid_file: dir.join("wazuh-agentd.pid"),
             update_script: dir.join("update.sh"),
+            os_reminder_script: dir.join("os-reminder.sh"),
             wazuh_control: dir.join("wazuh-control"),
             ossec_log: dir.join("ossec.log"),
             client_keys: dir.join("client.keys"),

@@ -516,12 +516,15 @@ setup_sudoers() {
     local wazuh_control_path="${2}"
     local sudoers_file="/etc/sudoers.d/wazuh-agent-status"
 
-    # Determine the correct update script path based on the OS
+    # Determine the correct script paths based on the OS
     local adorsys_script_path
+    local adorsys_reminder_script_path
     if [[ "$(uname -s)" == "Darwin" ]]; then
         adorsys_script_path="/Library/Ossec/active-response/bin/adorsys-update.sh"
+        adorsys_reminder_script_path="/Library/Ossec/active-response/bin/adorsys-os-reminder.sh"
     else
         adorsys_script_path="/var/ossec/active-response/bin/adorsys-update.sh"
+        adorsys_reminder_script_path="/var/ossec/active-response/bin/adorsys-os-reminder.sh"
     fi
 
     # Only configure sudoers if the user is not root
@@ -536,6 +539,9 @@ setup_sudoers() {
             echo ""
             echo "# Allow running the adorsys update script (stable updates)"
             echo "${wazuh_user} ALL=(ALL) NOPASSWD: ${adorsys_script_path}"
+            echo ""
+            echo "# Allow running the OS update/restart reminder helper (ADR-0009)"
+            echo "${wazuh_user} ALL=(ALL) NOPASSWD: ${adorsys_reminder_script_path}"
             echo ""
             echo "# Allow running downloaded setup scripts (prerelease updates)"
             echo "${wazuh_user} ALL=(ALL) NOPASSWD: /tmp/setup-agent-*.sh"

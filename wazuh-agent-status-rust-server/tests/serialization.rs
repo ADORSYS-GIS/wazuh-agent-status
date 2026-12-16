@@ -15,6 +15,7 @@ fn test_agent_state_serialization() {
         agent_id: "020".to_string(),
         agent_name: "test-agent".to_string(),
         agent_key: "ABC123KEY".to_string(),
+        os_checks: Default::default(),
     };
 
     let json = serde_json::to_string(&state).expect("Failed to serialize");
@@ -58,6 +59,54 @@ fn test_agent_state_deserialization() {
     assert_eq!(state.agent_key, "ABC123KEY");
     // agentd_found defaults to false when not present in JSON (backward compat)
     assert!(!state.metrics.agentd_found);
+    // os_checks defaults to "nothing outstanding" when absent (ADR-0009 backward compat)
+    assert!(!state.os_checks.updates_outstanding);
+    assert!(!state.os_checks.restart_outstanding);
+}
+
+#[test]
+fn test_os_checks_round_trip() {
+    let json = r#"{
+        "status": "Active",
+        "connection": "Connected",
+        "version": "4.6.0",
+        "tray_version": "1.7.0",
+        "groups": [],
+        "metrics": {
+            "cpu_usage": 0.0,
+            "memory_usage": 0.0,
+            "total_memory": 0,
+            "used_memory": 0
+        },
+        "self_healing_enabled": true,
+        "agent_id": "020",
+        "agent_name": "test-agent",
+        "agent_key": "ABC123KEY",
+        "os_checks": {
+            "updates_outstanding": true,
+            "restart_outstanding": false
+        }
+    }"#;
+
+    let state: AgentState = serde_json::from_str(json).expect("Failed to deserialize");
+    assert!(state.os_checks.updates_outstanding);
+    assert!(!state.os_checks.restart_outstanding);
+
+    let re_serialized = serde_json::to_string(&state).unwrap();
+    assert!(re_serialized.contains("\"updates_outstanding\":true"));
+    assert!(re_serialized.contains("\"restart_outstanding\":false"));
+}
+
+#[test]
+fn test_os_checks_default_state_serialization() {
+    let state = AgentState {
+        os_checks: Default::default(),
+        ..AgentState::default()
+    };
+    let json = serde_json::to_string(&state).unwrap();
+    assert!(json.contains("\"os_checks\""));
+    assert!(json.contains("\"updates_outstanding\":false"));
+    assert!(json.contains("\"restart_outstanding\":false"));
 }
 
 #[test]

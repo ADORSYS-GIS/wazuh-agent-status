@@ -77,6 +77,16 @@ pub struct UpdateStatus {
     pub has_updates: bool,
 }
 
+/// Local OS update / restart readiness, detected by the privileged server
+/// (ADR-0009). Defaults to "nothing outstanding" so a fresh or unknown state
+/// never alarms the user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct OsChecksState {
+    pub updates_outstanding: bool,
+    pub restart_outstanding: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AgentState {
     pub status: AgentStatus,
@@ -89,6 +99,10 @@ pub struct AgentState {
     pub agent_id: String,
     pub agent_name: String,
     pub agent_key: String,
+    /// Local OS update/restart readiness (ADR-0009). Defaulted for backward
+    /// compatibility with older peers that don't send the field.
+    #[serde(default)]
+    pub os_checks: OsChecksState,
 }
 
 impl Default for AgentState {
@@ -104,6 +118,7 @@ impl Default for AgentState {
             agent_id: String::new(),
             agent_name: String::new(),
             agent_key: String::new(),
+            os_checks: OsChecksState::default(),
         }
     }
 }

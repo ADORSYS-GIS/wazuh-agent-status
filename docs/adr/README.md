@@ -18,3 +18,4 @@ central documentation repository:
 | [ADR-0006](0006-unify-sca-compliance-views.md)                  | Unify SCA Compliance Views                         | Accepted | 2026-11-05 | N/A                 |
 | [ADR-0007](0007-automate-dependency-updates-with-dependabot.md) | Automate Dependency Updates with Dependabot        | Accepted | 2026-11-06 | N/A                 |
 | [ADR-0008](0008-enable-secret-scanning-and-gitleaks.md)         | Enable Secret Scanning and Gitleaks in CI          | Accepted | 2026-11-09 | N/A                 |
+| [ADR-0009](0009-self-contained-os-update-restart-reminders.md)  | Self-Contained OS Update & Restart Reminders       | Proposed | 2026-12-02 | relates to ADR-0006 |

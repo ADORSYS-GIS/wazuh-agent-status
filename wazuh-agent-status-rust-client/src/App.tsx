@@ -5,7 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
 
 import type { AppConfig, View } from "./types/app";
-import type { AgentStatus, SystemMetrics, UpdateStatus, LogLine, ComplianceReport } from "./types/agent";
+import type { AgentStatus, SystemMetrics, UpdateStatus, LogLine } from "./types/agent";
 
 import { IconHome, IconLogs, IconShield, IconSettings, IconCheckSquare } from "./components/Icons";
 import { StatusView } from "./components/StatusView";
@@ -15,7 +15,9 @@ import { SettingsView } from "./components/SettingsView";
 import { ComplianceView } from "./components/ComplianceView";
 import { UpdateAvailableModal } from "./components/UpdateAvailableModal";
 import { OsReminderBanner } from "./components/OsReminderBanner";
-import { getOsReminders, claimDailyReminder, type OsReminder } from "./utils/osReminders";
+import {
+  getOsReminders,
+} from "./utils/osReminders";
 
 import { computeBrandCSS, getBrandLogoUrl } from "./brand";
 
@@ -30,6 +32,7 @@ const DEFAULT_STATUS: AgentStatus = {
   self_healing_enabled: true,
   agent_id: "",
   agent_name: "",
+  os_checks: { updates_outstanding: false, restart_outstanding: false },
 };
 
 const DEFAULT_METRICS: SystemMetrics = {
@@ -58,8 +61,6 @@ function AppLoading() {
 
 const STATUS_POLL_MS = 2_000;
 const UPDATE_POLL_MS = 5 * 60 * 1000;
-// OS update / restart reminders (ADR-0003): SCA rescans every 12h, so hourly is plenty.
-const OS_REMINDER_POLL_MS = 60 * 60 * 1000;
 const MAX_LOG_LINES = 500;
 const STORAGE_KEY_VIEW = "wazuh_active_view";
 
@@ -75,6 +76,9 @@ function App() {
   const [activeView, setActiveView] = useState<View>(() => {
     return (localStorage.getItem(STORAGE_KEY_VIEW) as View) || "status";
   });
+  // Deep-link target for the Compliance tab (set by the banner "How to fix" or
+  // by a notification click): expands the category for the given SCA check.
+  const [complianceFocus, setComplianceFocus] = useState<string | null>(null);
 
   // Global log stream state (persists across navigation)
   const [logs, setLogs] = useState<LogLine[]>([]);
@@ -83,7 +87,6 @@ function App() {
   const unlistenRef = useRef<(() => void) | null>(null);
   const mainContentRef = useRef<HTMLDivElement>(null);
   const lastNotifiedUpdateVersionRef = useRef<string | null>(null);
-  const [osReminders, setOsReminders] = useState<OsReminder[]>([]);
 
   const startLogStream = useCallback(async () => {
     if (isLogStreaming) return;
@@ -151,44 +154,17 @@ function App() {
     }).catch(console.error);
   }, [activeView, updateInfo]);
 
-  // OS update / restart reminders (ADR-0003): poll the compliance report,
-  // show the in-app banner and send at most one desktop notification per
-  // reminder per day (Windows/Linux; macOS needs a signed app, see #2282).
+  // OS update / restart reminders (ADR-0009): the Compliance banner derives
+  // live from the LOCAL os_checks streamed by the privileged server — no
+  // gateway, no compliance fetch, no countdown. Native Friday / 7-day prompts
+  // are owned and fired by the background server (`os_reminder.rs` +
+  // `adorsys-os-reminder.sh`) so they show even when this window is minimized,
+  // hidden to tray, or closed. The WebView does NOT duplicate those toasts.
   const osUpdatesCheck = config?.features.os_updates_check ?? false;
-  useEffect(() => {
-    if (!osUpdatesCheck || !agentStatus.agent_id || agentStatus.connection !== "Connected") {
-      setOsReminders([]);
-      return;
-    }
-    let cancelled = false;
-    const check = async () => {
-      try {
-        const report = await invoke<ComplianceReport>("fetch_compliance", {
-          agentId: agentStatus.agent_id,
-          statusFilter: null,
-          mandatory: null,
-          category: null,
-        });
-        if (cancelled) return;
-        const reminders = getOsReminders(report);
-        setOsReminders(reminders);
-        const now = new Date();
-        for (const r of reminders) {
-          if (claimDailyReminder(r.kind, now)) {
-            invoke<boolean>("notify_os_reminder", { title: r.title, body: r.body }).catch(console.error);
-          }
-        }
-      } catch (e) {
-        console.error("OS reminder check failed:", e);
-      }
-    };
-    check();
-    const timer = setInterval(check, OS_REMINDER_POLL_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [osUpdatesCheck, agentStatus.agent_id, agentStatus.connection]);
+  const osReminders = useMemo(
+    () => (osUpdatesCheck ? getOsReminders(agentStatus.os_checks) : []),
+    [osUpdatesCheck, agentStatus.os_checks]
+  );
 
   const openUpdatesFromPrompt = useCallback(() => {
     setShowUpdatePrompt(false);
@@ -198,6 +174,25 @@ function App() {
   const remindLaterFromPrompt = useCallback(() => {
     setShowUpdatePrompt(false);
   }, [updateInfo]);
+
+  // Clicking a reminder toast navigates to the Compliance tab and deep-links to
+  // the specific outstanding OS update/restart check (ADR-0009). The Rust
+  // notification on_action handler emits `compliance-focus`; we only respond
+  // when the feature is enabled and a check is actually outstanding.
+  useEffect(() => {
+    if (!osUpdatesCheck) return;
+    const unlisten = listen("compliance-focus", () => {
+      const checkTitle = osReminders[0]?.checkTitle;
+      setComplianceFocus(checkTitle ?? null);
+      setActiveView("compliance");
+      if (mainContentRef.current) {
+        mainContentRef.current.scrollTo({ top: 0, behavior: "auto" });
+      }
+    });
+    return () => {
+      unlisten.then((u) => u());
+    };
+  }, [osUpdatesCheck, osReminders]);
 
   // Keep a ref of the last known tray_version so we can detect changes
   const prevTrayVersionRef = useRef<string | null>(null);
@@ -403,7 +398,19 @@ function App() {
       </nav>
 
       <main className="main-content" ref={mainContentRef}>
-        <OsReminderBanner reminders={osReminders} onOpenCompliance={() => setActiveView("compliance")} />
+        {activeView === "compliance" && (
+          <div>
+            <OsReminderBanner
+              reminders={osReminders}
+              onOpenCompliance={(checkTitle) => setComplianceFocus(checkTitle ?? null)}
+            />
+            <ComplianceView
+              agentStatus={agentStatus}
+              focusCheckTitle={complianceFocus}
+              onFocusConsumed={() => setComplianceFocus(null)}
+            />
+          </div>
+        )}
         {activeView === "status" && <StatusView agentStatus={agentStatus} metrics={metrics} config={config} />}
         {activeView === "logs" && (
           <LogsView
@@ -416,13 +423,12 @@ function App() {
           />
         )}
         {activeView === "updates" && (
-          <UpdatesView 
-            updateInfo={updateInfo} 
-            agentStatus={agentStatus} 
-            onRefreshUpdates={refreshUpdateInfo} 
+          <UpdatesView
+            updateInfo={updateInfo}
+            agentStatus={agentStatus}
+            onRefreshUpdates={refreshUpdateInfo}
           />
         )}
-        {activeView === "compliance" && <ComplianceView agentStatus={agentStatus} />}
         {activeView === "settings" && <SettingsView config={config} />}
       </main>
     </div>

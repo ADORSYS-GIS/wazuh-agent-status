@@ -204,6 +204,10 @@ impl AgentManager {
         // Separate ticker for the periodic auto-update check (default: every 30 min)
         let mut update_ticker = time::interval(self.config.auto_update_check_interval);
 
+        // Separate ticker for local OS update/restart detection (ADR-0009).
+        let mut os_check_ticker = time::interval(self.config.os_check_interval);
+        os_check_ticker.set_missed_tick_behavior(time::MissedTickBehavior::Delay);
+
         loop {
             tokio::select! {
                 _ = ticker.tick() => {
@@ -278,6 +282,12 @@ impl AgentManager {
                             final_state.agent_id = self.local_agent_id.clone();
                             final_state.agent_name = self.local_agent_name.clone();
                             final_state.agent_key = self.local_agent_key.clone();
+                            // The platform poll does not know about OS checks; carry
+                            // over the last value set by run_os_check so the poll
+                            // never clobbers it back to "nothing outstanding"
+                            // (ADR-0009). Otherwise the reminder card flickers in
+                            // and out every poll.
+                            final_state.os_checks = current.os_checks;
 
                             if *current != final_state {
                                 info!(state = ?final_state, "Agent state changed");
@@ -292,8 +302,74 @@ impl AgentManager {
                     info!("Periodic auto-update check triggered");
                     self.check_and_auto_update().await;
                 }
+                _ = os_check_ticker.tick() => {
+                    info!("OS check ticker triggered");
+                    // Non-blocking: spawn the OS check as a detached task so a
+                    // slow package manager never stalls this poll loop.
+                    self.run_os_check();
+                }
             }
         }
+    }
+
+    /// Run the local OS update/restart detection and merge only the `os_checks`
+    /// field into state, broadcasting if it changed (ADR-0009). Runs in a
+    /// detached `spawn_blocking` task with a wall-clock timeout so a slow
+    /// package manager never stalls the 5s status poll. Fail-safe: any error
+    /// yields "not outstanding". Once the fresh checks are known, the server's
+    /// own OS reminder scheduler (`os_reminder.rs`) evaluates the Friday / 7-day
+    /// schedule and fires a native prompt in the active GUI user's session if
+    /// due — keeping reminders working while the client WebView is minimized or
+    /// closed.
+    pub fn run_os_check(&self) {
+        let state = Arc::clone(&self.state);
+        let notifier = self.notifier.clone();
+        let config = Arc::clone(&self.config);
+        let paths = Arc::clone(&self.paths);
+
+        tokio::spawn(async move {
+            let result = tokio::time::timeout(
+                Duration::from_secs(130),
+                tokio::task::spawn_blocking(crate::os_check::check_system),
+            )
+            .await;
+
+            let checks: crate::models::OsChecksState = match result {
+                Ok(Ok(c)) => c,
+                Ok(Err(e)) => {
+                    warn!("os_check: task panicked: {}", e);
+                    crate::models::OsChecksState::default()
+                }
+                Err(_) => {
+                    warn!("os_check: timed out after 130s");
+                    crate::models::OsChecksState::default()
+                }
+            };
+
+            {
+                let mut current = state.write().await;
+                if current.os_checks != checks {
+                    current.os_checks = checks;
+                    let snapshot = current.clone();
+                    info!(?checks, "os_check state changed");
+                    let _ = notifier.send(snapshot);
+                }
+            }
+
+            // Trigger the server-owned reminder scheduler with the fresh checks.
+            // Detached + async: a slow interactive native prompt never stalls the
+            // status poll loop. Gated by the server feature flag.
+            if config.os_reminders_enabled
+                && let Some(outcome) = crate::os_reminder::process_reminders(
+                    &config.os_reminder_state_file,
+                    &paths.os_reminder_script,
+                    checks,
+                )
+                .await
+            {
+                info!(?outcome, "os_reminder: processing finished");
+            }
+        });
     }
 
     /// Check the remote version and automatically run the update script if a
@@ -1218,6 +1294,7 @@ mod tests {
             version_file: dir.join("version.txt"),
             pid_file: dir.join("wazuh-agentd.pid"),
             update_script: dir.join("update.sh"),
+            os_reminder_script: dir.join("os-reminder.sh"),
             wazuh_control: dir.join("wazuh-control"),
             ossec_log: dir.join("ossec.log"),
             client_keys: dir.join("client.keys"),
@@ -1304,6 +1381,7 @@ mod tests {
                 agent_id: "007".to_string(),
                 agent_name: "bond".to_string(),
                 agent_key: "secret777".to_string(),
+                os_checks: crate::models::OsChecksState::default(),
             },
         });
 
@@ -1682,6 +1760,48 @@ mod tests {
         assert!(!update.self_healing_enabled);
         assert_eq!(manager.get_state().await.version, "4.8.0");
         assert!(!manager.update_in_progress.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn test_polling_preserves_os_checks() {
+        // Regression: the 5s platform poll must not clobber os_checks (which is
+        // set by the hourly run_os_check task) back to "nothing outstanding",
+        // otherwise the reminder card flickers in and out. (ADR-0009)
+        let dir = tempdir().unwrap();
+        let base =
+            spawn_mock_server(Some(r#"{"framework":{"version":"1.0.0"}}"#), Some("1.0.0")).await;
+        let config = Arc::new(Config {
+            version_url: format!("{base}/versions.json"),
+            stable_version_url: format!("{base}/version.txt"),
+            poll_interval: Duration::from_millis(30),
+            auto_update_check_interval: Duration::from_secs(3600),
+            os_check_interval: Duration::from_secs(3600), // only triggers in a later test
+            self_healing: false,
+            ..Config::default()
+        });
+        let provider = Box::new(TestProvider {
+            state: AgentState {
+                status: crate::models::AgentStatus::Active,
+                connection: crate::models::ConnectionStatus::Connected,
+                version: "4.8.0".to_string(),
+                tray_version: "1.2.0".to_string(),
+                ..AgentState::default()
+            },
+        });
+        let manager =
+            AgentManager::new_custom(config, Arc::new(make_test_paths(dir.path())), provider);
+
+        // Simulate run_os_check having set os_checks outstanding.
+        manager.state.write().await.os_checks = crate::models::OsChecksState {
+            updates_outstanding: true,
+            restart_outstanding: true,
+        };
+
+        let _ = tokio::time::timeout(Duration::from_millis(200), manager.start_polling()).await;
+
+        let state = manager.get_state().await;
+        assert!(state.os_checks.updates_outstanding);
+        assert!(state.os_checks.restart_outstanding);
     }
 
     // ── Log streaming ────────────────────────────────────────────────────────
