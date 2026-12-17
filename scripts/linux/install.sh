@@ -379,7 +379,7 @@ fi
 
 # Permissions and Ownership Configuration
 print_step_header 6 "Permissions and Ownership Configuration"
-setup_permissions_and_ownership "$WAZUH_USER" "$WAZUH_GROUP" "/var/ossec/bin/wazuh-control"
+setup_permissions_and_ownership "$WAZUH_USER" "$WAZUH_GROUP" "/var/ossec/bin/wazuh-control" "/var/ossec/queue/sca/db"
 
 print_step_header 7 "Logrotate Configuration"
 configure_logrotate

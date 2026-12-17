@@ -257,6 +257,20 @@ Download-And-VerifyFile -Url $ClientURL -Destination "$BIN_DIR\$CLIENT_NAME.exe"
 PrintStep 3 "Configuring server service..."
 Create-Service -ServiceName $SERVER_NAME -ExecutablePath $SERVER_EXE -DisplayName "Wazuh Agent Status Server" -Description "Wazuh Agent Status monitoring server."
 
+# The service runs as LocalSystem, which can read the local SCA database.
+# Grant read access explicitly so a custom service account also works (ADR-0010).
+$ScaDbDir = "${env:ProgramFiles(x86)}\ossec-agent\queue\sca\db"
+if (Test-Path -LiteralPath "$ScaDbDir") {
+    try {
+        & icacls.exe "$ScaDbDir" /grant "SYSTEM:(OI)(CI)RX" /T /C /Q | Out-Null
+        InfoMessage "Ensured SYSTEM read access to SCA database at $ScaDbDir."
+    } catch {
+        WarnMessage "Could not grant SYSTEM read access to $ScaDbDir : $($_.Exception.Message)"
+    }
+} else {
+    WarnMessage "SCA database directory not found at $ScaDbDir; skipping permissions."
+}
+
 # Add client to Windows startup, Start Menu, and Installed Apps
 PrintStep 4 "Configuring client startup and registration..."
 Create-StartupShortcut -ShortcutName $CLIENT_NAME -ExecutablePath $CLIENT_EXE

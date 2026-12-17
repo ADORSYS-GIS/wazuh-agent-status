@@ -197,6 +197,7 @@ mod tests {
             ossec_log: dir.join("ossec.log"),
             client_keys: dir.join("client.keys"),
             active_response_log: dir.join("active-responses.log"),
+            sca_db: dir.join("sca.db"),
         }
     }
 

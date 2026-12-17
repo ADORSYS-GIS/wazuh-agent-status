@@ -20,6 +20,7 @@ fn test_default_config() {
         Duration::from_secs(14400),
         "auto-update check interval should default to 4 hours"
     );
+    assert_eq!(cfg.max_connections, 16);
 }
 
 #[test]
@@ -100,7 +101,7 @@ fn test_config_env_behavior() {
         "invalid auto-update interval should fall back to default"
     );
     assert_eq!(cfg2.version_cache_ttl, Duration::from_secs(1800));
-    assert_eq!(cfg2.max_connections, 3);
+    assert_eq!(cfg2.max_connections, 16);
     assert!(cfg2.self_healing);
 
     let default_paths = wazuh_agent_status_rust_server::config::AgentPaths::native();

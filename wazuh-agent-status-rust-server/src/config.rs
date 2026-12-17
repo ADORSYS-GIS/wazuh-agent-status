@@ -65,7 +65,7 @@ impl Default for Config {
             auto_update_check_interval: Duration::from_secs(
                 DEFAULT_AUTO_UPDATE_CHECK_INTERVAL_SECS,
             ),
-            max_connections: 3,
+            max_connections: 16,
             self_healing: true,
         }
     }
@@ -187,6 +187,8 @@ pub struct AgentPaths {
     pub client_keys: PathBuf,
     /// Path to the Wazuh agent's active-responses log file.
     pub active_response_log: PathBuf,
+    /// Path to the Wazuh agent's local SCA SQLite database (ADR-0010).
+    pub sca_db: PathBuf,
 }
 
 impl AgentPaths {
@@ -195,6 +197,7 @@ impl AgentPaths {
         let ossec_log_override = std::env::var("WAZUH_STATUS_OSSEC_LOG")
             .ok()
             .map(PathBuf::from);
+        let sca_db_override = std::env::var("WAZUH_STATUS_SCA_DB").ok().map(PathBuf::from);
 
         #[cfg(target_os = "linux")]
         {
@@ -210,6 +213,7 @@ impl AgentPaths {
                 ossec_log: ossec_log_override.unwrap_or_else(|| base.join("logs/ossec.log")),
                 client_keys: base.join("etc/client.keys"),
                 active_response_log: base.join("logs/active-responses.log"),
+                sca_db: sca_db_override.unwrap_or_else(|| base.join("queue/sca/db/sca.db")),
             }
         }
 
@@ -227,6 +231,7 @@ impl AgentPaths {
                 ossec_log: ossec_log_override.unwrap_or_else(|| base.join("logs/ossec.log")),
                 client_keys: base.join("etc/client.keys"),
                 active_response_log: base.join("logs/active-responses.log"),
+                sca_db: sca_db_override.unwrap_or_else(|| base.join("queue/sca/db/sca.db")),
             }
         }
 
@@ -244,6 +249,7 @@ impl AgentPaths {
                 ossec_log: ossec_log_override.unwrap_or_else(|| base.join(r"ossec.log")),
                 client_keys: base.join(r"client.keys"),
                 active_response_log: base.join(r"active-response\active-responses.log"),
+                sca_db: sca_db_override.unwrap_or_else(|| base.join(r"queue\sca\db\sca.db")),
             }
         }
 

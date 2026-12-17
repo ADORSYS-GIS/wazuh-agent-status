@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { isCompliantStatus } from "./compliance";
 
 describe("isCompliantStatus", () => {
-  it("accepts the gateway's compliant status", () => {
+  it("accepts the server's compliant status", () => {
     expect(isCompliantStatus("compliant")).toBe(true);
     expect(isCompliantStatus("Compliant")).toBe(true);
   });

@@ -570,6 +570,7 @@ setup_permissions_and_ownership() {
     local wazuh_user="${1}"
     local wazuh_group="${2}"
     local wazuh_control_path="${3}"
+    local sca_db_dir="${4:-}"
     local log_dir="/var/log/wazuh-agent-status"
     local log_file_path="${log_dir}/wazuh-agent-status.log"
 
@@ -599,7 +600,21 @@ setup_permissions_and_ownership() {
     maybe_sudo chmod 664 "${log_file_path}"
     success_message "Log file and directory permissions updated."
 
-    # 3. Setup sudoers for self-healing (restarting the agent)
+    # 3. Ensure the server service user can read the local SCA database (ADR-0010)
+    if [[ -n "${sca_db_dir}" ]]; then
+        if maybe_sudo test -d "${sca_db_dir}"; then
+            info_message "Ensuring read access to SCA database directory ${sca_db_dir}..."
+            maybe_sudo chmod a+rX "${sca_db_dir}" 2>/dev/null || warn_message "Could not update permissions on ${sca_db_dir}"
+            if maybe_sudo test -f "${sca_db_dir}/sca.db"; then
+                maybe_sudo chmod a+r "${sca_db_dir}/sca.db" 2>/dev/null || warn_message "Could not update permissions on ${sca_db_dir}/sca.db"
+            fi
+            success_message "SCA database read permissions updated."
+        else
+            warn_message "${sca_db_dir} not found, skipping SCA database permissions."
+        fi
+    fi
+
+    # 4. Setup sudoers for self-healing (restarting the agent)
     setup_sudoers "${wazuh_user}" "${wazuh_control_path}"
     return 0
 }

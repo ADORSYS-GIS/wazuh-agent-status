@@ -1,4 +1,6 @@
+use rusqlite::Connection;
 use serial_test::serial;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -133,9 +135,73 @@ async fn test_server_empty_line_and_spaces() {
     assert!(line.starts_with("VERSION_CHECK: "));
 }
 
+#[tokio::test]
+#[serial]
+async fn test_server_get_compliance_missing_db() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing").join("sca.db");
+    let missing_display = missing.display().to_string();
+    let (_manager, addr) = setup_test_server_with_sca(missing).await;
+
+    let mut stream = TcpStream::connect(&addr).await.unwrap();
+    stream.write_all(b"get-compliance\n").await.unwrap();
+
+    let mut reader = BufReader::new(&mut stream).lines();
+    let line = read_line_timeout(&mut reader).await;
+    assert_eq!(
+        line,
+        format!("ERROR: SCA database not found: {missing_display}")
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn test_server_get_compliance_valid_db() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("sca.db");
+    let conn = Connection::open(&db).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE sca_policy (id TEXT PRIMARY KEY, name TEXT);
+         CREATE TABLE sca_check (id TEXT PRIMARY KEY, policy_id TEXT, name TEXT, result TEXT, rationale TEXT, remediation TEXT);
+         INSERT INTO sca_policy VALUES ('adorsys_baseline_linux', 'Company Baseline Linux');
+         INSERT INTO sca_policy VALUES ('cis_debian10', 'CIS');
+         INSERT INTO sca_policy VALUES ('adorsysXbaselineXother', 'Wildcard policy');
+         INSERT INTO sca_check VALUES ('90008', 'adorsys_baseline_linux', 'SSH PermitRootLogin disabled', 'Passed', 'r', 'rem');
+         INSERT INTO sca_check VALUES ('9001', 'cis_debian10', 'CIS check', 'Failed', 'r', 'rem');
+         INSERT INTO sca_check VALUES ('9002', 'adorsysXbaselineXother', 'Wildcard check', 'Failed', 'r', 'rem');",
+    )
+    .unwrap();
+    drop(conn);
+
+    let (_manager, addr) = setup_test_server_with_sca(db).await;
+
+    let mut stream = TcpStream::connect(&addr).await.unwrap();
+    stream.write_all(b"get-compliance\n").await.unwrap();
+
+    let mut reader = BufReader::new(&mut stream).lines();
+    let line = read_line_timeout(&mut reader).await;
+    let json = line
+        .strip_prefix("COMPLIANCE_REPORT: ")
+        .expect("compliance response prefix");
+    let report: serde_json::Value = serde_json::from_str(json).unwrap();
+    assert_eq!(report["total_passed_count"], 1);
+    assert_eq!(report["total_failed_count"], 0);
+    assert_eq!(report["score"], 100);
+    assert_eq!(report["categories"].as_array().unwrap().len(), 1);
+    assert_eq!(report["categories"][0]["name"], "SSH hardening");
+    assert_eq!(
+        report["categories"][0]["checks"][0]["title"],
+        "SSH PermitRootLogin disabled"
+    );
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 async fn setup_test_server() -> (Arc<AgentManager>, String) {
+    setup_test_server_with_sca(AgentPaths::native().sca_db).await
+}
+
+async fn setup_test_server_with_sca(sca_db: PathBuf) -> (Arc<AgentManager>, String) {
     // Find a free port by binding to 0
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
@@ -154,7 +220,9 @@ async fn setup_test_server() -> (Arc<AgentManager>, String) {
         poll_interval: Duration::from_millis(50),
         ..Config::default()
     });
-    let paths = Arc::new(AgentPaths::native());
+    let mut paths = AgentPaths::native();
+    paths.sca_db = sca_db;
+    let paths = Arc::new(paths);
     let manager = Arc::new(AgentManager::new(Arc::clone(&config), Arc::clone(&paths)));
 
     let server = TcpServer::new(addr_str.clone(), Arc::clone(&manager));

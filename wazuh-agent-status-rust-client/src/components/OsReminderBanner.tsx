@@ -15,8 +15,7 @@ export function OsReminderBanner({
   return (
     <div role="status" aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: "8px", margin: "12px 20px 0" }}>
       {visible.map((r) => {
-        const overdue = r.graceRemainingDays === undefined;
-        const accent = overdue ? "var(--error)" : "var(--warning)";
+        const accent = "var(--error)";
         return (
           <div
             key={r.kind}

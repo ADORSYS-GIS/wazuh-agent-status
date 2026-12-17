@@ -36,7 +36,6 @@ pub struct FeaturesConfig {
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct AppConfig {
     pub server_addr: String,
-    pub gateway_url: String,
     pub brand: BrandConfig,
     pub features: FeaturesConfig,
 }
@@ -87,19 +86,7 @@ impl AppConfig {
             }
         };
 
-        // 4. Environment variable override for gateway URL
-        if let Ok(url) = std::env::var("WAZUH_GATEWAY_URL") {
-            log::info!(
-                "Overriding gateway_url from WAZUH_GATEWAY_URL env var: {}",
-                url
-            );
-            Ok(AppConfig {
-                gateway_url: url,
-                ..config
-            })
-        } else {
-            Ok(config)
-        }
+        Ok(config)
     }
 
     fn load_from_path(path: std::path::PathBuf) -> Result<Self, String> {
@@ -122,7 +109,6 @@ mod tests {
         let temp_path = std::env::temp_dir().join("test_app_config.json");
         let json = r##"{
             "server_addr": "127.0.0.1:9099",
-            "gateway_url": "https://gateway.example.com",
             "brand": {
                 "name": "Wazuh Agent",
                 "company": "Adorsys",
@@ -143,7 +129,6 @@ mod tests {
 
         let cfg = AppConfig::load_from_path(temp_path.clone()).unwrap();
         assert_eq!(cfg.server_addr, "127.0.0.1:9099");
-        assert_eq!(cfg.gateway_url, "https://gateway.example.com");
         assert_eq!(cfg.brand.name, "Wazuh Agent");
         assert!(cfg.brand.theme.dark_mode);
         assert!(cfg.features.self_healing);
@@ -168,7 +153,6 @@ mod tests {
         let embedded = include_str!("../app_config.json");
         let parsed: AppConfig = serde_json::from_str(embedded).unwrap();
         assert!(!parsed.server_addr.is_empty());
-        assert!(!parsed.gateway_url.is_empty());
         assert!(!parsed.brand.name.is_empty());
         assert!(!parsed.brand.theme.primary_color.is_empty());
     }

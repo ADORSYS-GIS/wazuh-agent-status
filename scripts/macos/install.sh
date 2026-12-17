@@ -301,7 +301,7 @@ fi
 
 # Permissions and Ownership Configuration
 print_step_header 6 "Permissions and Ownership Configuration"
-setup_permissions_and_ownership "$WAZUH_USER" "$WAZUH_GROUP" "/Library/Ossec/bin/wazuh-control"
+setup_permissions_and_ownership "$WAZUH_USER" "$WAZUH_GROUP" "/Library/Ossec/bin/wazuh-control" "/Library/Ossec/queue/sca/db"
 
 print_step_header 7 "Log Rotation Configuration"
 configure_logrotate

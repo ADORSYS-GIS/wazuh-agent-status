@@ -302,11 +302,10 @@ export function ComplianceView({ agentStatus }: Readonly<{ agentStatus: AgentSta
     if (agentStatus.status !== "Active") {
       return "Wazuh agent is not running on this machine. Please start the agent service and try again.";
     }
-    if (agentStatus.connection !== "Connected") {
-      return "Agent is not connected to the Wazuh Manager. The agent was found but has no active connection \u2014 SCA results are unavailable.";
-    }
+    // Local baseline SCA results come from the local sca.db over local IPC,
+    // so they load even when the agent is disconnected from the network/VPN.
     return null;
-  }, [agentStatus.agent_id, agentStatus.status, agentStatus.connection]);
+  }, [agentStatus.agent_id, agentStatus.status]);
 
   const fetchReport = useCallback(async () => {
     setLoading(true);
@@ -325,12 +324,7 @@ export function ComplianceView({ agentStatus }: Readonly<{ agentStatus: AgentSta
 
       setAgentInfo({ id: agentId, name: agentName });
 
-      const result = await invoke<ComplianceReport>("fetch_compliance", {
-        agentId,
-        statusFilter: null,
-        mandatory: null,
-        category: null,
-      });
+      const result = await invoke<ComplianceReport>("fetch_compliance");
 
       setReport(result);
       setLastUpdated(new Date());
