@@ -47,7 +47,7 @@ The deciding forces are: remove the gateway dependency completely, work offline 
 
 - **Check**: `id` -> `check_id` (non-numeric IDs use a stable numeric hash), `name` -> `title`, `result` -> `status`, `rationale` and `remediation` -> check text. `result` passes through unchanged (`Passed`, `Failed`, `Not applicable`, `Not run`).
 - **Mandatory**: `sca.db` has no mandatory column. Every check in the company baseline policy is mandatory.
-- **Category**: `sca.db` has no category column. Each baseline policy becomes one category, named from `sca_policy.name` (fallback to `policy_id`).
+- **Category**: `sca.db` has no category column. The server maps each baseline check ID to the same category names and fixed order as the `wazuh-gateway` compliance profiles, using a static per-OS table in `sca.rs`. Checks with no gateway rule (the Company Root CA check `90014`, `90232`, `90127`) go to `System integrity`. Unknown check IDs go to `Other` at the end of the list.
 - **Counts**: `Passed` checks count as passed, `Failed` checks count as failed, and all other results (`Not applicable`, `Not run`) count as untested.
 - **Score**: `round(passed / (passed + failed) * 100)`, or `0` when `passed + failed == 0`. Untested checks are excluded.
 - **Compliance status**: `compliant` when there are no failed mandatory checks, otherwise `non-compliant`.
@@ -78,7 +78,7 @@ The deciding forces are: remove the gateway dependency completely, work offline 
 **Costs**
 
 - The server adds a `rusqlite` dependency (bundled SQLite).
-- The mapping assumes every baseline check is mandatory and one category per baseline policy. A richer mapping needs a policy metadata source.
+- The mapping assumes every baseline check is mandatory. Categories come from a static check-ID table in `sca.rs` that must stay in sync with the baseline policy files. A richer mapping needs a policy metadata source.
 
 **Risks**
 
@@ -99,7 +99,7 @@ Note: fresh Wazuh v5 file ownership and permissions for `sca.db` (and `-wal`/`-s
 ### Revisit when
 
 - Wazuh changes the `sca.db` schema.
-- Categories or per-check mandatory flags must be configurable instead of derived.
+- Categories or per-check mandatory flags must be configurable instead of derived, or baseline check IDs change.
 - The company baseline needs a different policy ID pattern.
 
 ## Rollback

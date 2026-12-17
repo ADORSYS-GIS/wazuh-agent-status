@@ -166,7 +166,7 @@ async fn test_server_get_compliance_valid_db() {
          INSERT INTO sca_policy VALUES ('adorsys_baseline_linux', 'Company Baseline Linux');
          INSERT INTO sca_policy VALUES ('cis_debian10', 'CIS');
          INSERT INTO sca_policy VALUES ('adorsysXbaselineXother', 'Wildcard policy');
-         INSERT INTO sca_check VALUES ('1001', 'adorsys_baseline_linux', 'Firewall enabled', 'Passed', 'r', 'rem');
+         INSERT INTO sca_check VALUES ('90008', 'adorsys_baseline_linux', 'SSH PermitRootLogin disabled', 'Passed', 'r', 'rem');
          INSERT INTO sca_check VALUES ('9001', 'cis_debian10', 'CIS check', 'Failed', 'r', 'rem');
          INSERT INTO sca_check VALUES ('9002', 'adorsysXbaselineXother', 'Wildcard check', 'Failed', 'r', 'rem');",
     )
@@ -188,10 +188,10 @@ async fn test_server_get_compliance_valid_db() {
     assert_eq!(report["total_failed_count"], 0);
     assert_eq!(report["score"], 100);
     assert_eq!(report["categories"].as_array().unwrap().len(), 1);
-    assert_eq!(report["categories"][0]["name"], "Company Baseline Linux");
+    assert_eq!(report["categories"][0]["name"], "SSH hardening");
     assert_eq!(
         report["categories"][0]["checks"][0]["title"],
-        "Firewall enabled"
+        "SSH PermitRootLogin disabled"
     );
 }
 
