@@ -95,9 +95,9 @@ export function scoreLabel(score: number): string {
 }
 
 /**
- * Whether a gateway compliance report counts as compliant.
- * The wazuh-gateway returns "compliant" / "non-compliant"; older gateway
- * builds returned "Passed" / "Failed". Comparison is case-insensitive.
+ * Whether a compliance report counts as compliant.
+ * The server returns "compliant" / "non-compliant"; legacy values
+ * "Passed" / "Failed" are still accepted. Comparison is case-insensitive.
  */
 export function isCompliantStatus(status: string | null | undefined): boolean {
   const s = (status ?? "").trim().toLowerCase();

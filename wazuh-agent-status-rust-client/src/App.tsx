@@ -156,19 +156,14 @@ function App() {
   // reminder per day (Windows/Linux; macOS needs a signed app, see #2282).
   const osUpdatesCheck = config?.features.os_updates_check ?? false;
   useEffect(() => {
-    if (!osUpdatesCheck || !agentStatus.agent_id || agentStatus.connection !== "Connected") {
+    if (!osUpdatesCheck || !agentStatus.agent_id) {
       setOsReminders([]);
       return;
     }
     let cancelled = false;
     const check = async () => {
       try {
-        const report = await invoke<ComplianceReport>("fetch_compliance", {
-          agentId: agentStatus.agent_id,
-          statusFilter: null,
-          mandatory: null,
-          category: null,
-        });
+        const report = await invoke<ComplianceReport>("fetch_compliance");
         if (cancelled) return;
         const reminders = getOsReminders(report);
         setOsReminders(reminders);
@@ -188,7 +183,7 @@ function App() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [osUpdatesCheck, agentStatus.agent_id, agentStatus.connection]);
+  }, [osUpdatesCheck, agentStatus.agent_id]);
 
   const openUpdatesFromPrompt = useCallback(() => {
     setShowUpdatePrompt(false);

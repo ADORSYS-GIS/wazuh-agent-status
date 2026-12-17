@@ -41,7 +41,7 @@ The deciding forces are: remove the gateway dependency completely, work offline 
 1. **Remove all `wazuh-gateway` integration** from `wazuh-agent-status`: `gateway_url`, `WAZUH_GATEWAY_URL`, `gateway_http_client`, `compute_hmac_proof`, `generate_nonce`, the `hmac`/`sha2`/`hex` client dependencies, the `agent_key` broadcast, and `grace_remaining_days`. `reqwest` stays because the client AI module uses it.
 2. **Read `queue/sca/db/sca.db` locally from `wazuh-agent-status-rust-server`** with `rusqlite` in read-only mode (`SQLITE_OPEN_READ_ONLY` and `PRAGMA query_only = ON`). The server service user has read access to the database on Linux and macOS (`wazuh` user), and runs as `LocalSystem` on Windows. The server resolves the path in `AgentPaths` for Linux, macOS, and Windows.
 3. **Serve the filtered report over local IPC.** The server resolves the `get-compliance` TCP command (`127.0.0.1:50505`). It returns `COMPLIANCE_REPORT: {json}` or `ERROR: {message}`. The client `fetch_compliance` command queries this local socket instead of HTTPS. The browser check for a connected agent is removed so the view loads while offline.
-4. **Filter to the company baseline only.** The query joins `sca_check` to `sca_policy` and filters with `policy_id LIKE 'adorsys_baseline_%'`. Non-baseline policies and checks are not returned.
+4. **Filter to the company baseline only.** The query joins `sca_check` to `sca_policy` and filters with `policy_id GLOB 'adorsys_baseline_*'` (so `_` is a literal underscore, not a wildcard). Non-baseline policies and checks are not returned.
 
 ### Mapping to the compliance model
 
@@ -87,12 +87,14 @@ The deciding forces are: remove the gateway dependency completely, work offline 
 
 ### Done when
 
-- [ ] ADR-0010 is registered in `docs/adr/README.md`.
-- [ ] Server reads `queue/sca/db/sca.db` read-only on Linux, macOS, and Windows and filters to `adorsys_baseline_*`.
-- [ ] Client fetches compliance over local IPC and shows only baseline checks without gateway calls.
-- [ ] Compliance view loads while the endpoint is disconnected from network and VPN.
-- [ ] All `wazuh-gateway` references are removed from the client and server.
-- [ ] Server `cargo test`, client `cargo test`, `npm test`, and `npm run build` pass.
+- [x] ADR-0010 is registered in `docs/adr/README.md`.
+- [x] Server reads `queue/sca/db/sca.db` read-only on Linux, macOS, and Windows and filters to `adorsys_baseline_*`.
+- [x] Client fetches compliance over local IPC and shows only baseline checks without gateway calls.
+- [x] Compliance view loads while the endpoint is disconnected from network and VPN.
+- [x] All `wazuh-gateway` references are removed from the client and server.
+- [x] Server `cargo test`, client `cargo test`, `npm test`, and `npm run build` pass.
+
+Note: fresh Wazuh v5 file ownership and permissions for `sca.db` (and `-wal`/`-shm` files created on first scan) are not yet verified on a live endpoint.
 
 ### Revisit when
 

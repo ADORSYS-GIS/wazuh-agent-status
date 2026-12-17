@@ -94,7 +94,6 @@ pub struct AgentManager {
     config: Arc<Config>,
     local_agent_id: String,
     local_agent_name: String,
-    local_agent_key: String,
     /// Guards against triggering a second auto-update while one is already running.
     pub update_in_progress: Arc<AtomicBool>,
 }
@@ -121,11 +120,10 @@ impl AgentManager {
     ) -> Self {
         let (tx, _) = broadcast::channel(128);
 
-        let (agent_id, agent_name, agent_key) = Self::read_client_keys(&paths);
+        let (agent_id, agent_name) = Self::read_client_keys(&paths);
         let initial_state = AgentState {
             agent_id: agent_id.clone(),
             agent_name: agent_name.clone(),
-            agent_key: agent_key.clone(),
             ..Default::default()
         };
 
@@ -138,33 +136,25 @@ impl AgentManager {
             config,
             local_agent_id: agent_id,
             local_agent_name: agent_name,
-            local_agent_key: agent_key,
             update_in_progress: Arc::new(AtomicBool::new(false)),
         }
     }
 
-    fn read_client_keys(paths: &AgentPaths) -> (String, String, String) {
+    fn read_client_keys(paths: &AgentPaths) -> (String, String) {
         match std::fs::read_to_string(&paths.client_keys) {
             Ok(content) => {
                 if let Some(first_line) = content.lines().next() {
                     let parts: Vec<&str> = first_line.split_whitespace().collect();
-                    if parts.len() >= 4 {
-                        return (
-                            parts[0].to_string(),
-                            parts[1].to_string(),
-                            parts[3].to_string(),
-                        );
-                    }
                     if parts.len() >= 2 {
-                        return (parts[0].to_string(), parts[1].to_string(), String::new());
+                        return (parts[0].to_string(), parts[1].to_string());
                     }
                 }
                 warn!("client.keys file is empty or malformed");
-                (String::new(), String::new(), String::new())
+                (String::new(), String::new())
             }
             Err(e) => {
                 warn!(path = %paths.client_keys.display(), error = %e, "Could not read client.keys");
-                (String::new(), String::new(), String::new())
+                (String::new(), String::new())
             }
         }
     }
@@ -174,6 +164,11 @@ impl AgentManager {
     /// Return the runtime configuration.
     pub fn config(&self) -> Arc<Config> {
         Arc::clone(&self.config)
+    }
+
+    /// Return the resolved agent file-system paths.
+    pub fn paths(&self) -> Arc<AgentPaths> {
+        Arc::clone(&self.paths)
     }
 
     /// Return a snapshot of the current local agent state.
@@ -277,7 +272,6 @@ impl AgentManager {
                             final_state.self_healing_enabled = self.config.self_healing;
                             final_state.agent_id = self.local_agent_id.clone();
                             final_state.agent_name = self.local_agent_name.clone();
-                            final_state.agent_key = self.local_agent_key.clone();
 
                             if *current != final_state {
                                 info!(state = ?final_state, "Agent state changed");
@@ -1222,6 +1216,7 @@ mod tests {
             ossec_log: dir.join("ossec.log"),
             client_keys: dir.join("client.keys"),
             active_response_log: dir.join("active-responses.log"),
+            sca_db: dir.join("sca.db"),
         }
     }
 
@@ -1247,38 +1242,32 @@ mod tests {
         let paths = make_test_paths(dir.path());
 
         // 1. Missing file
-        let (id, name, key) = AgentManager::read_client_keys(&paths);
-        assert_eq!((id.as_str(), name.as_str(), key.as_str()), ("", "", ""));
+        let (id, name) = AgentManager::read_client_keys(&paths);
+        assert_eq!((id.as_str(), name.as_str()), ("", ""));
 
         // 2. Empty file
         std::fs::write(&paths.client_keys, "").unwrap();
-        let (id, name, key) = AgentManager::read_client_keys(&paths);
-        assert_eq!((id.as_str(), name.as_str(), key.as_str()), ("", "", ""));
+        let (id, name) = AgentManager::read_client_keys(&paths);
+        assert_eq!((id.as_str(), name.as_str()), ("", ""));
 
         // 3. Single token (malformed)
         std::fs::write(&paths.client_keys, "onlyone\n").unwrap();
-        let (id, name, key) = AgentManager::read_client_keys(&paths);
-        assert_eq!((id.as_str(), name.as_str(), key.as_str()), ("", "", ""));
+        let (id, name) = AgentManager::read_client_keys(&paths);
+        assert_eq!((id.as_str(), name.as_str()), ("", ""));
 
         // 4. Two tokens
         std::fs::write(&paths.client_keys, "001 agent-linux\n").unwrap();
-        let (id, name, key) = AgentManager::read_client_keys(&paths);
-        assert_eq!(
-            (id.as_str(), name.as_str(), key.as_str()),
-            ("001", "agent-linux", "")
-        );
+        let (id, name) = AgentManager::read_client_keys(&paths);
+        assert_eq!((id.as_str(), name.as_str()), ("001", "agent-linux"));
 
-        // 5. Full 4+ tokens: id name ip key
+        // 5. Full 4+ tokens: only id and name are used (agent key is not read)
         std::fs::write(
             &paths.client_keys,
             "042 production-srv any 1234567890abcdef extra-data\n",
         )
         .unwrap();
-        let (id, name, key) = AgentManager::read_client_keys(&paths);
-        assert_eq!(
-            (id.as_str(), name.as_str(), key.as_str()),
-            ("042", "production-srv", "1234567890abcdef")
-        );
+        let (id, name) = AgentManager::read_client_keys(&paths);
+        assert_eq!((id.as_str(), name.as_str()), ("042", "production-srv"));
     }
 
     #[tokio::test]
@@ -1303,7 +1292,6 @@ mod tests {
                 self_healing_enabled: false,
                 agent_id: "007".to_string(),
                 agent_name: "bond".to_string(),
-                agent_key: "secret777".to_string(),
             },
         });
 
@@ -1313,7 +1301,6 @@ mod tests {
         let state = manager.get_state().await;
         assert_eq!(state.agent_id, "007");
         assert_eq!(state.agent_name, "bond");
-        assert_eq!(state.agent_key, "secret777");
 
         let mut sub = manager.subscribe();
         assert!(sub.try_recv().is_err()); // No messages yet

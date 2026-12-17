@@ -24,7 +24,6 @@ export interface FeaturesConfig {
 
 export interface AppConfig {
     server_addr: string;
-    gateway_url: string;
     brand: BrandConfig;
     features: FeaturesConfig;
 }

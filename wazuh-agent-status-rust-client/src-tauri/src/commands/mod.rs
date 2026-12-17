@@ -2,12 +2,8 @@ pub mod ai_commands;
 
 use crate::agent::{AgentManager, AgentState, AgentStatus};
 use crate::config::AppConfig;
-use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
-use sha2::Sha256;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, State};
 
 #[tauri::command]
@@ -142,11 +138,6 @@ pub struct ComplianceCheckResult {
     pub status: String,
     pub mandatory: bool,
     pub remediation: String,
-    /// Days left before a failing grace-period check (OS update / restart,
-    /// ADR-0003) counts against compliance. Only set by the gateway while the
-    /// check is failing and still inside its grace period.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub grace_remaining_days: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -172,108 +163,66 @@ pub struct ComplianceReport {
     pub categories: Vec<ComplianceCategory>,
 }
 
-fn gateway_http_client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .map_err(|e| format!("Failed to build HTTP client: {}", e))
-}
-
-fn generate_nonce() -> String {
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let pid = std::process::id();
-    let count = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    format!("{:x}-{:x}-{:x}", pid, nanos, count)
-}
-
-fn compute_hmac_proof(agent_key: &str, agent_id: &str, timestamp: u64, nonce: &str) -> String {
-    let message = format!("{}:{}:{}", agent_id, timestamp, nonce);
-    let mut mac =
-        Hmac::<Sha256>::new_from_slice(agent_key.as_bytes()).expect("HMAC key length is valid");
-    mac.update(message.as_bytes());
-    hex::encode(mac.finalize().into_bytes())
+fn parse_compliance_line(line: &str) -> Result<ComplianceReport, String> {
+    let trimmed = line.trim();
+    if let Some(json) = trimmed.strip_prefix("COMPLIANCE_REPORT: ") {
+        return serde_json::from_str::<ComplianceReport>(json)
+            .map_err(|e| format!("Failed to parse compliance report: {}", e));
+    }
+    if let Some(message) = trimmed.strip_prefix("ERROR: ") {
+        return Err(message.to_string());
+    }
+    Err(format!("Unexpected compliance response: {trimmed}"))
 }
 
 #[tauri::command]
-pub async fn fetch_compliance(
-    config: State<'_, AppConfig>,
-    manager: State<'_, Arc<AgentManager>>,
-    agent_id: String,
-    status_filter: Option<String>,
-    mandatory: Option<bool>,
-    category: Option<String>,
-) -> Result<ComplianceReport, String> {
-    let state = manager.get_state();
-    if state.agent_key.is_empty() {
-        return Err(
-            "No agent authentication key available. The agent may not be enrolled.".to_string(),
-        );
-    }
+pub async fn fetch_compliance(config: State<'_, AppConfig>) -> Result<ComplianceReport, String> {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
-    let nonce = generate_nonce();
-    let proof = compute_hmac_proof(&state.agent_key, &agent_id, timestamp, &nonce);
+    log::debug!(
+        "Fetching local compliance report from server at {}",
+        config.server_addr
+    );
 
-    let base = config.gateway_url.trim_end_matches('/');
-    let url = format!("{}/agents/{}/compliance", base, agent_id);
+    let stream = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        tokio::net::TcpStream::connect(&config.server_addr),
+    )
+    .await
+    .map_err(|_| {
+        format!(
+            "Timed out connecting to local server at {}",
+            config.server_addr
+        )
+    })?
+    .map_err(|e| {
+        format!(
+            "Failed to connect to local server at {}: {}",
+            config.server_addr, e
+        )
+    })?;
 
-    log::debug!("Fetching compliance from: {}", url);
-
-    let client = gateway_http_client()?;
-
-    let mut req = client
-        .get(&url)
-        .header("x-agent-proof", &proof)
-        .header("x-agent-timestamp", timestamp.to_string())
-        .header("x-agent-nonce", &nonce);
-
-    if let Some(ref s) = status_filter {
-        req = req.query(&[("status", s.as_str())]);
-    }
-    if let Some(m) = mandatory {
-        req = req.query(&[("mandatory", m)]);
-    }
-    if let Some(ref c) = category {
-        req = req.query(&[("category", c.as_str())]);
-    }
-
-    let resp = req
-        .send()
+    let mut stream = stream;
+    stream
+        .write_all(b"get-compliance\n")
         .await
-        .map_err(|e| format!("Failed to fetch compliance: {}", e))?;
+        .map_err(|e| format!("Failed to send compliance request: {}", e))?;
 
-    if !resp.status().is_success() {
-        let status_code = resp.status();
-        let body = resp.text().await.unwrap_or_default();
-        let error_message = if body.is_empty() {
-            format!("Gateway returned HTTP {}", status_code)
-        } else {
-            // Try to extract error field from JSON response
-            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&body) {
-                val.get("error")
-                    .and_then(|e| e.as_str())
-                    .map(|s| s.to_string())
-                    .unwrap_or(body)
-            } else {
-                body
-            }
-        };
-        return Err(error_message);
+    let mut reader = tokio::io::BufReader::new(stream);
+    let mut line = String::new();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        reader.read_line(&mut line),
+    )
+    .await
+    .map_err(|_| "Timed out reading compliance report from local server".to_string())?
+    .map_err(|e| format!("Failed to read compliance report: {}", e))?;
+
+    if line.is_empty() {
+        return Err("Local server closed the connection without a compliance report".to_string());
     }
 
-    let report: ComplianceReport = resp
-        .json()
-        .await
-        .map_err(|e| format!("Failed to parse compliance report: {}", e))?;
-
-    Ok(report)
+    parse_compliance_line(&line)
 }
 
 // ── Download Logs ─────────────────────────────────────────────────────────────
@@ -377,34 +326,18 @@ mod tests {
     }
 
     #[test]
-    fn test_generate_nonce() {
-        let n1 = generate_nonce();
-        let n2 = generate_nonce();
-        assert!(!n1.is_empty());
-        assert!(!n2.is_empty());
-        assert_ne!(n1, n2);
+    fn test_parse_compliance_line_ok() {
+        let line = r#"COMPLIANCE_REPORT: {"agent_id":"001","agent_name":"test-agent","os":"linux","score":85,"compliance_status":"compliant","total_passed_count":1,"total_failed_count":0,"total_untested_count":0,"categories":[{"name":"Baseline","status":"Passed","passed_count":1,"failed_count":0,"untested_count":0,"checks":[{"check_id":1001,"title":"Check SSH","status":"Passed","mandatory":true,"rationale":"","remediation":"None"}]}]}"#;
+        let report = parse_compliance_line(line).unwrap();
+        assert_eq!(report.score, 85);
+        assert_eq!(report.categories[0].checks[0].check_id, 1001);
     }
 
     #[test]
-    fn test_compute_hmac_proof() {
-        let key = "secret-agent-key";
-        let agent_id = "007";
-        let timestamp = 1700000000;
-        let nonce = generate_nonce();
-
-        let proof1 = compute_hmac_proof(key, agent_id, timestamp, &nonce);
-        let proof2 = compute_hmac_proof(key, agent_id, timestamp, &nonce);
-        assert_eq!(proof1, proof2);
-        assert_eq!(proof1.len(), 64); // SHA256 hex string
-
-        // Changing key alters proof
-        let proof_diff = compute_hmac_proof("other-key", agent_id, timestamp, &nonce);
-        assert_ne!(proof1, proof_diff);
-    }
-
-    #[test]
-    fn test_gateway_http_client_creation() {
-        assert!(gateway_http_client().is_ok());
+    fn test_parse_compliance_line_error() {
+        let err = parse_compliance_line("ERROR: SCA database not found").unwrap_err();
+        assert_eq!(err, "SCA database not found");
+        assert!(parse_compliance_line("nonsense").is_err());
     }
 
     #[test]
@@ -414,7 +347,7 @@ mod tests {
             agent_name: "test-agent".to_string(),
             os: "linux".to_string(),
             score: 85,
-            compliance_status: "passed".to_string(),
+            compliance_status: "compliant".to_string(),
             total_passed_count: 10,
             total_failed_count: 2,
             total_untested_count: 0,
@@ -430,7 +363,6 @@ mod tests {
                     status: "passed".to_string(),
                     mandatory: true,
                     remediation: "None".to_string(),
-                    grace_remaining_days: None,
                 }],
             }],
         };

@@ -30,14 +30,20 @@ impl TcpServer {
         info!(addr = %self.addr, "Server listening");
 
         loop {
-            let (socket, peer_addr) = listener.accept().await?;
+            let (mut socket, peer_addr) = listener.accept().await?;
             info!(peer = %peer_addr, "Accepted connection");
 
             let permit = match Arc::clone(&self.limit).try_acquire_owned() {
                 Ok(p) => p,
                 Err(_) => {
                     let limit = self.manager.config().max_connections;
-                    warn!(peer = %peer_addr, "Server full (limit {}); dropping connection", limit);
+                    warn!(peer = %peer_addr, "Server full (limit {}); rejecting connection", limit);
+                    let _ = timeout(Duration::from_secs(1), async {
+                        socket.write_all(b"ERROR: Server busy\n").await?;
+                        socket.flush().await?;
+                        socket.shutdown().await
+                    })
+                    .await;
                     continue;
                 }
             };
@@ -118,6 +124,10 @@ async fn handle_connection(
             "subscribe-logs" => {
                 handle_log_stream(&mut writer, &manager).await?;
                 break;
+            }
+
+            "get-compliance" | "fetch-compliance" => {
+                handle_compliance(&mut writer, &manager).await?;
             }
 
             "update" | "initiate-update-stream" => {
@@ -221,6 +231,32 @@ where
     Ok(())
 }
 
+async fn handle_compliance<W>(writer: &mut W, manager: &AgentManager) -> tokio::io::Result<()>
+where
+    W: AsyncWriteExt + Unpin,
+{
+    let state = manager.get_state().await;
+    let sca_db = manager.paths().sca_db.clone();
+
+    let result = tokio::task::spawn_blocking(move || {
+        crate::sca::read_compliance_report(&sca_db, &state.agent_id, &state.agent_name)
+    })
+    .await;
+
+    let response = match result {
+        Ok(Ok(report)) => {
+            let json = serde_json::to_string(&report).unwrap_or_else(|_| "{}".to_string());
+            format!("COMPLIANCE_REPORT: {json}\n")
+        }
+        Ok(Err(e)) => format!("ERROR: {e}\n"),
+        Err(e) => format!("ERROR: SCA reader task failed: {e}\n"),
+    };
+
+    writer.write_all(response.as_bytes()).await?;
+    writer.flush().await?;
+    Ok(())
+}
+
 async fn handle_log_stream<W>(writer: &mut W, manager: &AgentManager) -> tokio::io::Result<()>
 where
     W: AsyncWriteExt + Unpin,
@@ -287,6 +323,7 @@ mod tests {
             ossec_log: dir.join("ossec.log"),
             client_keys: dir.join("client.keys"),
             active_response_log: dir.join("active-responses.log"),
+            sca_db: dir.join("sca.db"),
         }
     }
 
@@ -400,15 +437,16 @@ mod tests {
         let snapshot = read_line_with_timeout(&mut first_lines).await.unwrap();
         assert!(snapshot.starts_with("STATUS_UPDATE: "));
 
-        // Second client is accepted then immediately dropped (EOF)
+        // Second client receives an explicit busy error, then EOF
         let mut second = TcpStream::connect(&addr).await.unwrap();
         let _ = second.write_all(b"get-version\n").await;
         let mut buf = Vec::new();
-        let n = timeout(Duration::from_secs(5), second.read_to_end(&mut buf))
+        timeout(Duration::from_secs(5), second.read_to_end(&mut buf))
             .await
             .expect("second connection should be closed by the server")
             .unwrap_or(0);
-        assert_eq!(n, 0, "over-limit connection must receive no data");
+        let response = String::from_utf8_lossy(&buf);
+        assert_eq!(response, "ERROR: Server busy\n");
 
         handle.abort();
     }

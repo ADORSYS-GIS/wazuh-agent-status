@@ -45,35 +45,32 @@ describe("getOsReminders", () => {
     ).toEqual([]);
   });
 
-  it("reminds about updates with the remaining grace days", () => {
+  it("reminds about updates and reports non-compliance", () => {
     const [r] = getOsReminders(
-      report([{ title: "Ensure no OS updates are pending", status: "Failed", grace_remaining_days: 5 }]),
+      report([{ title: "Ensure no OS updates are pending", status: "Failed" }]),
     );
     expect(r.kind).toBe("update");
     expect(r.title).toBe("Updates are available");
-    expect(r.graceRemainingDays).toBe(5);
-    expect(r.body).toContain("5 days left");
+    expect(r.body).toContain("now non-compliant");
   });
 
-  it("reminds about restart and says when the grace period is over", () => {
+  it("reminds about restart and reports non-compliance", () => {
     const [r] = getOsReminders(
       report([{ title: "Ensure the system has been restarted recently", status: "Failed" }]),
     );
     expect(r.kind).toBe("restart");
     expect(r.title).toBe("Please restart your laptop");
-    expect(r.graceRemainingDays).toBeUndefined();
     expect(r.body).toContain("now non-compliant");
   });
 
-  it("uses singular for one day and ignores untested checks", () => {
+  it("ignores untested checks", () => {
     const reminders = getOsReminders(
       report([
-        { title: "Ensure no OS updates are pending", status: "Failed", grace_remaining_days: 1 },
+        { title: "Ensure no OS updates are pending", status: "Failed" },
         { title: "Ensure the system has been restarted recently", status: "Untested" },
       ]),
     );
     expect(reminders).toHaveLength(1);
-    expect(reminders[0].body).toContain("1 day left");
   });
 });
 

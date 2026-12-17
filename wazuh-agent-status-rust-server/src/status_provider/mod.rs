@@ -84,7 +84,6 @@ pub trait StatusProvider: Send + Sync {
             self_healing_enabled: true,
             agent_id: String::new(),
             agent_name: String::new(),
-            agent_key: String::new(),
         })
     }
 }

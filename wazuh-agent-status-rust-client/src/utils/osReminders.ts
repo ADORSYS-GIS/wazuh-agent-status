@@ -2,9 +2,10 @@ import type { ComplianceReport } from "../types/agent";
 
 // ─── OS update / restart reminders (ADR-0003) ─────────────────────────────────
 //
-// The gateway reports two company checks per OS: "no OS updates pending" and
-// "restarted recently". When either fails, the user is reminded (desktop
-// notification where supported, in-app banner everywhere) at most once a day.
+// The company baseline SCA policy reports two checks per OS: "no OS updates
+// pending" and "restarted recently". When either fails, the user is reminded
+// (desktop notification where supported, in-app banner everywhere) at most
+// once a day.
 
 export type OsReminderKind = "update" | "restart";
 
@@ -13,8 +14,6 @@ export interface OsReminder {
   title: string;
   body: string;
   remediation: string;
-  /** Days left before the device turns non-compliant; undefined once overdue. */
-  graceRemainingDays?: number;
 }
 
 // Matched by title, which is stable across OSes (check IDs differ per OS).
@@ -25,12 +24,6 @@ const CHECK_TITLES: Record<OsReminderKind, string> = {
 
 function normalize(title: string): string {
   return title.replace(/[^a-z0-9]/gi, "").toLowerCase();
-}
-
-function graceText(days: number | undefined): string {
-  if (days === undefined) return "Your device is now non-compliant until this is done.";
-  if (days === 1) return "1 day left before your device becomes non-compliant.";
-  return `${days} days left before your device becomes non-compliant.`;
 }
 
 /** Builds the reminders for the failing update/restart checks of a report. */
@@ -44,16 +37,15 @@ export function getOsReminders(report: ComplianceReport | null | undefined): OsR
       (c) => normalize(c.title) === normalize(CHECK_TITLES[kind]) && c.status === "Failed",
     );
     if (!check) return;
-    const days = check.grace_remaining_days;
     reminders.push({
       kind,
       title: kind === "update" ? "Updates are available" : "Please restart your laptop",
       body:
         (kind === "update"
           ? "Install the pending system updates to keep your laptop secure. "
-          : "Restart your laptop so installed updates take effect. ") + graceText(days),
+          : "Restart your laptop so installed updates take effect. ") +
+        "Your device is now non-compliant until this is done.",
       remediation: check.remediation,
-      graceRemainingDays: days,
     });
   });
 

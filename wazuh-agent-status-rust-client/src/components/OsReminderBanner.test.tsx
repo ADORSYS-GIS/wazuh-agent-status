@@ -6,9 +6,8 @@ import type { OsReminder } from "../utils/osReminders";
 const update: OsReminder = {
   kind: "update",
   title: "Updates are available",
-  body: "Install the pending system updates. 5 days left before your device becomes non-compliant.",
+  body: "Install the pending system updates. Your device is now non-compliant until this is done.",
   remediation: "System Settings -> Software Update",
-  graceRemainingDays: 5,
 };
 
 describe("OsReminderBanner", () => {

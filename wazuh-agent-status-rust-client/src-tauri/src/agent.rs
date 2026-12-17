@@ -36,8 +36,6 @@ pub struct AgentState {
     pub self_healing_enabled: bool,
     pub agent_id: String,
     pub agent_name: String,
-    #[serde(skip_serializing)]
-    pub agent_key: String,
 }
 
 impl Default for AgentState {
@@ -57,7 +55,6 @@ impl Default for AgentState {
             self_healing_enabled: true,
             agent_id: String::new(),
             agent_name: String::new(),
-            agent_key: String::new(),
         }
     }
 }
@@ -293,7 +290,7 @@ mod tests {
             let _ = reader.read_line(&mut cmd).await;
             assert_eq!(cmd.trim(), "subscribe-status");
 
-            let json = r#"{"status":"Active","connection":"Connected","version":"4.8.0","tray_version":"1.2.0","groups":[],"metrics":{"cpu_usage":0.0,"memory_usage":0.0,"total_memory":0,"used_memory":0},"self_healing_enabled":true,"agent_id":"001","agent_name":"test","agent_key":"test_key"}"#;
+            let json = r#"{"status":"Active","connection":"Connected","version":"4.8.0","tray_version":"1.2.0","groups":[],"metrics":{"cpu_usage":0.0,"memory_usage":0.0,"total_memory":0,"used_memory":0},"self_healing_enabled":true,"agent_id":"001","agent_name":"test"}"#;
             let msg = format!("STATUS_UPDATE: {json}\n");
             let _ = writer.write_all(msg.as_bytes()).await;
             let _ = writer.flush().await;
