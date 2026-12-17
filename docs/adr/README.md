@@ -18,3 +18,4 @@ central documentation repository:
 | [ADR-0006](0006-unify-sca-compliance-views.md)                  | Unify SCA Compliance Views                         | Accepted | 2026-11-05 | N/A                 |
 | [ADR-0007](0007-automate-dependency-updates-with-dependabot.md) | Automate Dependency Updates with Dependabot        | Accepted | 2026-11-06 | N/A                 |
 | [ADR-0008](0008-enable-secret-scanning-and-gitleaks.md)         | Enable Secret Scanning and Gitleaks in CI          | Accepted | 2026-11-09 | N/A                 |
+| [ADR-0010](0010-local-sca-sqlite-reader.md)                     | Read Filtered Company Baseline SCA Results from Local `sca.db` | Accepted | 2026-12-17 | relates to ADR-0006 |
