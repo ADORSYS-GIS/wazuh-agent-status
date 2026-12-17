@@ -2,14 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
-## 0.5.7 - 2026-11-12
+## Unreleased
 
-[08d92e9](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/08d92e9f39b77bd01dfa2d58c2a6e99bee4ea1ae)...[13ea516](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/13ea516490316037be0638fc4b8cb0f59447adf6)
+[08d92e9](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/08d92e9f39b77bd01dfa2d58c2a6e99bee4ea1ae)...[4837a30](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/4837a304b45f842eea611b7448c34a116161126f)
 
-### Miscellaneous Tasks
+### Bug Fixes
 
-- Updated app version ([`e2e2f09`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/e2e2f0921ddca85029a2b3bca454ba7259493852))
-- Chore update checksums ([`13ea516`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/13ea516490316037be0638fc4b8cb0f59447adf6))
+- Group checks like gateway and normalize check status ([`4837a30`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/4837a304b45f842eea611b7448c34a116161126f))
+
+### Documentation
+
+- Add ADR-0010 for local filtered sca.db reader ([`811dc29`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/811dc2914f741dddb1b2fdf10068118af8698d49))
+
+### Refactor
+
+- Read baseline SCA results from local sca.db ([`c0f7378`](https://github.com/ADORSYS-GIS/wazuh-agent-status/commit/c0f73787ac53309838e340f76458477981b56aed))
 
 ## 0.5.6-rc.1 - 2026-11-10
 
